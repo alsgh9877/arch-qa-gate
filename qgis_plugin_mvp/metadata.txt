@@ -1,0 +1,16 @@
+[general]
+name=Arch QA Gate MVP
+qgisMinimumVersion=3.28
+description=매장유산 보고서·유물대장·좌표 검수 게이트 호출 (최소 MVP)
+version=0.1.0
+author=소민호 OpenCode
+email=
+about=한국형 좌표계(EPSG:5179/5186/4326) 선택과 arch_qa_gate 호출 버튼만 제공하는 QGIS 플러그인 뼈대입니다. 원본 데이터는 읽기만 하며 저장하지 않습니다.
+repository=
+tracker=
+homepage=
+category=Plugins
+icon=icon.svg
+experimental=True
+deprecated=False
+tags=archaeology,gis,qa

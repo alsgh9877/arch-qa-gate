@@ -1,0 +1,18 @@
+{
+  "total": 1,
+  "fatal": 0,
+  "warn": 1,
+  "passed": true,
+  "findings": [
+    {
+      "code": "UNTRANSLATED",
+      "severity": "warn",
+      "message": "원문과 동일합니다.",
+      "key": "Attach"
+    }
+  ],
+  "format": "go",
+  "target": "analysis\\raw\\lazy_korean.go",
+  "base": "analysis\\raw\\lazy_english.go",
+  "keys": 129
+}

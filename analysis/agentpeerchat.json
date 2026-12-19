@@ -1,0 +1,11 @@
+{
+  "total": 0,
+  "fatal": 0,
+  "warn": 0,
+  "passed": true,
+  "findings": [],
+  "format": "js",
+  "target": "analysis\\raw\\apc_ko_locales.js",
+  "base": "",
+  "keys": 919
+}

@@ -1,0 +1,9 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+analysis/raw/
+analysis/ref_qgis/
+*.egg-info/
+build/
+dist/
