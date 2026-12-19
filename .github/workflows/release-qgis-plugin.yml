@@ -67,7 +67,12 @@ jobs:
         run: |
           cd dist
           sha256sum qgis_arch_qa_mvp-0.3.0.zip > SHA256SUMS.txt
-          gh release create "${GITHUB_REF_NAME}" \
-            qgis_arch_qa_mvp-0.3.0.zip SHA256SUMS.txt \
-            --title "qgis_arch_qa_mvp ${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              qgis_arch_qa_mvp-0.3.0.zip SHA256SUMS.txt --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              qgis_arch_qa_mvp-0.3.0.zip SHA256SUMS.txt \
+              --title "qgis_arch_qa_mvp ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
