@@ -41,9 +41,10 @@ def test_metadata_matches_official_review_requirements() -> None:
     assert "TABLE_METRIC_MISMATCH" in meta["changelog"]
     assert "0.3.0" in meta["changelog"] and "0.2.0" in meta["changelog"]
     assert "offline dashboard" in meta["about"]
-    # Muse 2: email/repository/tracker remain owner-confirmed placeholders until 민호 fills them.
-    assert "REPLACE_WITH_OWNER_EMAIL" == meta["email"]
-    assert "REPLACE_WITH_OWNER" in meta["repository"]
+    assert meta["email"] == "alsgh3815@gmail.com"
+    assert meta["repository"] == "https://github.com/alsgh9877/arch-qa-gate"
+    assert meta["tracker"] == "https://github.com/alsgh9877/arch-qa-gate/issues"
+    assert meta["homepage"] == "https://minhoso.me/"
 
 
 def test_license_is_full_gpl3_and_headers_state_gpl3_or_later() -> None:
@@ -75,7 +76,7 @@ def test_core_has_no_qgis_imports_and_plugin_uses_cli_json_boundary() -> None:
 def test_plugin_validation_passes_and_placeholders_are_reported() -> None:
     result = validate()
     assert result["icon_sizes"] == {"icon.png": [64, 64], "icon_24.png": [24, 24]}
-    assert set(result["pending_placeholders"]) == {"email", "repository", "tracker", "homepage"}
+    assert result["pending_placeholders"] == []
 
 
 def test_plugin_class_factory_and_headless_cli_run(tmp_path: Path) -> None:
@@ -120,7 +121,7 @@ def test_built_zip_matches_official_structure(tmp_path: Path) -> None:
     )
     summary = json.loads(proc.stdout)
     assert summary["version"] == "0.3.0"
-    assert summary["pending_placeholders"]
+    assert summary["pending_placeholders"] == []
     with zipfile.ZipFile(out_zip) as archive:
         names = set(archive.namelist())
     root = "qgis_arch_qa_mvp"
@@ -134,14 +135,15 @@ def test_built_zip_matches_official_structure(tmp_path: Path) -> None:
     assert all(name.startswith(root + "/") for name in names)
 
 
-def test_strict_release_build_refuses_placeholders(tmp_path: Path) -> None:
+def test_strict_release_build_succeeds_without_placeholders(tmp_path: Path) -> None:
+    out_zip = tmp_path / "strict_release.zip"
     proc = subprocess.run(
         [
             sys.executable,
             str(ROOT / "tools" / "build_qgis_zip.py"),
             "--strict",
             "--out",
-            str(tmp_path / "should_not_exist.zip"),
+            str(out_zip),
         ],
         capture_output=True,
         text=True,
@@ -149,4 +151,5 @@ def test_strict_release_build_refuses_placeholders(tmp_path: Path) -> None:
         errors="replace",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
-    assert proc.returncode != 0
+    assert proc.returncode == 0
+    assert out_zip.exists()
