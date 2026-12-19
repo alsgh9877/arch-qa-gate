@@ -110,6 +110,51 @@ def test_hwpx_table_parser_tolerates_bad_zip(tmp_path: Path) -> None:
     assert "HWPX_UNREADABLE" in {issue.code for issue in report.issues}
 
 
+def test_dbf_utf8_check_skips_binary_header(tmp_path: Path) -> None:
+    gis_dir = tmp_path / "gis"
+    gis_dir.mkdir()
+    sites_geojson = tmp_path / "sites.geojson"
+    sites_geojson.write_text(json.dumps({"type": "FeatureCollection", "features": []}), encoding="utf-8")
+
+    # Build a synthetic DBF with 65-byte binary header containing non-UTF-8 bytes (0x80, 0xC9, 0xFF)
+    header_len = 65
+    binary_header = bytearray(header_len)
+    binary_header[0] = 0x03  # dBASE III version
+    binary_header[8:10] = header_len.to_bytes(2, "little")
+    binary_header[10:12] = (32).to_bytes(2, "little")
+    binary_header[29] = 0xC9  # LDID non-UTF-8 byte
+    binary_header[32] = 0x80
+    binary_header[33] = 0xFF
+    binary_header[64] = 0x0D  # header terminator
+
+    # 1) Valid UTF-8 record payload -> must NOT trigger GIS_ENCODING_MISMATCH
+    (gis_dir / "valid_hdr.shp").write_bytes(b"SHP")
+    (gis_dir / "valid_hdr.prj").write_text('PROJCS["Korea_2000_Unified_CS",EPSG:5179]', encoding="utf-8")
+    (gis_dir / "valid_hdr.cpg").write_text("UTF-8", encoding="utf-8")
+    (gis_dir / "valid_hdr.dbf").write_bytes(bytes(binary_header) + " 부여 관북리 유적".encode("utf-8") + b"\x1a")
+
+    issues_ok = v03.validate_gis_bundle(gis_dir, sites_geojson)
+    assert "GIS_ENCODING_MISMATCH" not in {i.code for i in issues_ok}
+
+    # 2) CP949 record payload after binary header -> MUST trigger GIS_ENCODING_MISMATCH
+    (gis_dir / "bad_cp949.shp").write_bytes(b"SHP")
+    (gis_dir / "bad_cp949.prj").write_text('PROJCS["Korea_2000_Unified_CS",EPSG:5179]', encoding="utf-8")
+    (gis_dir / "bad_cp949.cpg").write_text("UTF-8", encoding="utf-8")
+    (gis_dir / "bad_cp949.dbf").write_bytes(bytes(binary_header) + " 부여유적".encode("cp949") + b"\x1a")
+
+    issues_bad = v03.validate_gis_bundle(gis_dir, sites_geojson)
+    mismatch_targets = {i.target for i in issues_bad if i.code == "GIS_ENCODING_MISMATCH"}
+    assert mismatch_targets == {"bad_cp949.dbf"}
+
+
+def test_dashboard_fixture_has_no_external_cdn() -> None:
+    html = (Path(__file__).resolve().parent / "fixtures" / "arch_ops_dashboard_v0.3.html").read_text(
+        encoding="utf-8"
+    )
+    assert "cdn.tailwindcss.com" not in html
+    assert '<script src="http' not in html
+
+
 def test_drop_in_wrapper_script_runs_benchmark() -> None:
     import subprocess
     import sys

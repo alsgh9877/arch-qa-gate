@@ -130,8 +130,18 @@ def validate_gis_bundle(
         elif dbf.exists():
             declared_enc = cpg.read_text(encoding="utf-8", errors="ignore").strip().upper()
             if declared_enc in ("UTF-8", "UTF8"):
+                raw_dbf = dbf.read_bytes()
+                if len(raw_dbf) >= 32:
+                    header_len = int.from_bytes(raw_dbf[8:10], "little")
+                    dbf_records = (
+                        raw_dbf[header_len:]
+                        if 32 <= header_len <= len(raw_dbf)
+                        else raw_dbf
+                    )
+                else:
+                    dbf_records = raw_dbf
                 try:
-                    dbf.read_bytes().decode("utf-8")
+                    dbf_records.decode("utf-8")
                 except UnicodeDecodeError:
                     issues.append(
                         QAIssue(

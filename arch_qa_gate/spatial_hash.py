@@ -15,6 +15,7 @@ from typing import Iterable
 from .gis_validator import haversine_m
 
 METRES_PER_DEGREE_LAT = 111_320.0
+CONSERVATIVE_METRES_PER_DEGREE_LON = 85_000.0
 
 
 @dataclass(frozen=True)
@@ -58,8 +59,11 @@ def near_duplicate_pairs(
     items = list(points)
     if len(items) < 2:
         return []
-    mean_lat = sum(item.lat for item in items) / len(items)
-    metres_per_degree_lon = METRES_PER_DEGREE_LAT * max(math.cos(math.radians(mean_lat)), 0.01)
+    max_abs_lat = max(abs(item.lat) for item in items)
+    metres_per_degree_lon = min(
+        METRES_PER_DEGREE_LAT * max(math.cos(math.radians(max_abs_lat)), 0.01),
+        CONSERVATIVE_METRES_PER_DEGREE_LON,
+    )
     cell = max(float(radius_m), 1.0)
 
     grid: dict[tuple[int, int], list[tuple[SitePoint, float, float]]] = {}
