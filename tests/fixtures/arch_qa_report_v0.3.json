@@ -1,0 +1,174 @@
+{
+  "version": "0.3.0",
+  "generated_at": "2026-12-19 04:34:32",
+  "benchmark": {
+    "num_artifacts": 5000,
+    "num_sites": 1000,
+    "elapsed_ms": 65.92,
+    "passed": true,
+    "under_1s": true
+  },
+  "reports": [
+    {
+      "bundle_name": "정상 제출물 (충남 부여 관북리 v0.3)",
+      "passed": true,
+      "error_count": 0,
+      "warning_count": 0,
+      "elapsed_ms": 1.94,
+      "issues": [],
+      "manifest_sha256": {
+        "artifact_registry.csv": "70166bf5dd0a0ee479abe30e644f7da156f359296342b6ce73c5161c7658b63a",
+        "gis/excavation_area.cpg": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824",
+        "gis/excavation_area.dbf": "0f9ec21ef0ff85ca5461a728fb6d67bb84942b2ee74e716035cb0a820fc6dad4",
+        "gis/excavation_area.prj": "f9ea04d9a5ab7fd49f52904a0b3468cbe9aa1854c67d9f947c6e1860a5c03c02",
+        "gis/excavation_area.shp": "e00ba2c960e2fdc0369bb1751635bfbc7cbd8ecbd7539b083fbd80b064a7aedc",
+        "gis/sites.geojson": "53408b3bd1bbe73dff2e63c4c4a5f655fe8016ac79df50946ab552513932961d",
+        "media/CN-2026-001_DRAW.pdf": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-001_PHOTO.jpg": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-002_DRAW.pdf": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-002_PHOTO.jpg": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "report.hwpx": "a1be159536e5abcc8f3cdf4fa200731f7c260ec513ededb72169ea401b974ddf",
+        "stratigraphy.csv": "6190282e31e7d412af6de8f04cc7bee1b82326e48fa776ed0d339c9507206236"
+      },
+      "citation_cff": "cff-version: 1.2.0\ntitle: \"Arch-QA Bundle: 정상 제출물 (충남 부여 관북리 v0.3)\"\nversion: \"0.3.0\"\nauthors:\n  - name: \"Minho\"\nmessage: \"If you use this archaeological QA bundle or dataset, please cite it as below.\"\n",
+      "stratigraphy_order": [
+        "표토층",
+        "1호_주거지",
+        "2호_수혈",
+        "생토층"
+      ]
+    },
+    {
+      "bundle_name": "결함 제출물 (HWPX 표 제원 오타 포함 14종)",
+      "passed": false,
+      "error_count": 8,
+      "warning_count": 7,
+      "elapsed_ms": 1.01,
+      "issues": [
+        {
+          "category": "GIS",
+          "severity": "WARNING",
+          "code": "GIS_LEGACY_BESSEL",
+          "message": "구측지계(Bessel/EPSG:5174) 감지 — GRS80(EPSG:5179/5186) 변환 권장.",
+          "target": "site.prj"
+        },
+        {
+          "category": "GIS",
+          "severity": "ERROR",
+          "code": "GIS_ENCODING_MISMATCH",
+          "message": ".cpg(UTF-8)와 실제 .dbf 바이트 불일치(CP949/EUC-KR 혼용 의심).",
+          "target": "site.dbf"
+        },
+        {
+          "category": "GIS",
+          "severity": "ERROR",
+          "code": "GIS_SWAPPED_LATLON",
+          "message": "위도/경도 반전 좌표 감지: (36.2804, 126.9125)",
+          "target": "S03"
+        },
+        {
+          "category": "GIS",
+          "severity": "WARNING",
+          "code": "GIS_NEAR_DUPLICATE_SITE",
+          "message": "유적 '유적A'(S01) ↔ '유적A_중복'(S02) 거리 14.3m (중복 등록 의심).",
+          "target": "S01<->S02"
+        },
+        {
+          "category": "REGISTRY",
+          "severity": "ERROR",
+          "code": "REG_DUPLICATE_ID",
+          "message": "유물번호 중복: CN-2026-001",
+          "target": "CN-2026-001"
+        },
+        {
+          "category": "MEDIA",
+          "severity": "WARNING",
+          "code": "MEDIA_NAMING_RULE",
+          "message": "파일명 명명규칙 위반: bad_name.png",
+          "target": "bad_name.png"
+        },
+        {
+          "category": "MEDIA",
+          "severity": "WARNING",
+          "code": "MEDIA_NAMING_RULE",
+          "message": "파일명 명명규칙 위반: MISSING_PHOTO.jpg",
+          "target": "MISSING_PHOTO.jpg"
+        },
+        {
+          "category": "MEDIA",
+          "severity": "ERROR",
+          "code": "MEDIA_FILE_MISSING",
+          "message": "대장 기재 파일 누락: MISSING_PHOTO.jpg",
+          "target": "MISSING_PHOTO.jpg"
+        },
+        {
+          "category": "REGISTRY",
+          "severity": "WARNING",
+          "code": "REG_SEQUENCE_GAP",
+          "message": "유물번호 결번 감지: CN-2026-002",
+          "target": "CN-2026-002"
+        },
+        {
+          "category": "MEDIA",
+          "severity": "WARNING",
+          "code": "MEDIA_ORPHAN_FILE",
+          "message": "유물대장 미연결 고아 파일: orphan_extra.jpg",
+          "target": "orphan_extra.jpg"
+        },
+        {
+          "category": "HWPX_PII",
+          "severity": "ERROR",
+          "code": "PII_RRN",
+          "message": "미마스킹 개인정보(PII_RRN) 1건 감지.",
+          "target": "report.hwpx"
+        },
+        {
+          "category": "HWPX_PII",
+          "severity": "ERROR",
+          "code": "PII_PHONE",
+          "message": "미마스킹 개인정보(PII_PHONE) 1건 감지.",
+          "target": "report.hwpx"
+        },
+        {
+          "category": "HWPX_TABLE",
+          "severity": "ERROR",
+          "code": "TABLE_METRIC_MISMATCH",
+          "message": "HWPX 표 제원 불일치(CN-2026-001): 대장 12.5cm vs 보고서 표 125.0cm.",
+          "target": "CN-2026-001"
+        },
+        {
+          "category": "RECONCILIATION",
+          "severity": "WARNING",
+          "code": "REPORT_UNCITED_ARTIFACT",
+          "message": "유물대장 'CN-2026-003' 본문 미인용.",
+          "target": "CN-2026-003"
+        },
+        {
+          "category": "STRATIGRAPHY",
+          "severity": "ERROR",
+          "code": "STRAT_CYCLE_CONFLICT",
+          "message": "Harris Matrix 층위 모순(순환 관계) 감지 — 관련 유구: 1호_주거지, 2호_수혈, 3호_구상유구",
+          "target": "stratigraphy.csv"
+        }
+      ],
+      "manifest_sha256": {
+        "artifact_registry.csv": "9c0e34f2d8fbf9e9eca10bf1f6e1812d19519419bee1ef67935ae8c7f867607d",
+        "gis/site.cpg": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824",
+        "gis/site.dbf": "dac6e373ac1d1cf063e4bcd054a56b32d280464932722cfd57993bfa7b5c3e46",
+        "gis/site.prj": "dc163370c51c243bbdddf52dc4f9c5ed59b3a4f80b3fe9232724905fea9ba474",
+        "gis/site.shp": "e00ba2c960e2fdc0369bb1751635bfbc7cbd8ecbd7539b083fbd80b064a7aedc",
+        "gis/sites.geojson": "e7c8f454b76c36f152d684fc54a94ec62f0972f9726fad3585ac9f740e05889d",
+        "media/CN-2026-001_DRAW.pdf": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-001_PHOTO.jpg": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-003_DRAW.pdf": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/CN-2026-003_PHOTO.jpg": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/bad_name.png": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "media/orphan_extra.jpg": "da7a2a421e185e1f76ff56b28c4047b4811d4635e474d25c3f25ae675ffc2dff",
+        "report.hwpx": "ab006cdbab0d64d128a4b7ab8db7bb8d62d55a46fc1d8524bda28c696faeba40",
+        "stratigraphy.csv": "c36d911b5650dcecd1d00c513310dee1ac8414bb2ffee7d35809195bc95a0d91"
+      },
+      "citation_cff": "cff-version: 1.2.0\ntitle: \"Arch-QA Bundle: 결함 제출물 (HWPX 표 제원 오타 포함 14종)\"\nversion: \"0.3.0\"\nauthors:\n  - name: \"Minho\"\nmessage: \"If you use this archaeological QA bundle or dataset, please cite it as below.\"\n",
+      "stratigraphy_order": []
+    }
+  ]
+}

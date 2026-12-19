@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arch-QA Ops & Localization 통합 대시보드 v0.3</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+    .tab-btn[aria-selected="true"] { background-color: #0f172a; color: #ffffff; }
+    .tab-btn[aria-selected="false"] { background-color: #f1f5f9; color: #334155; }
+    .drop-active { border-color: #4f46e5 !important; background-color: #eef2ff !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg"></div>
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">v0.3.0 Verified</span>
+          <span class="inline-flex items-center rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">HWPX Table + JSON Drop</span>
+          <span class="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">5,000건 65.9ms</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-1">Arch-QA Ops &amp; 한글화 오케스트레이션 대시보드</h1>
+      </div>
+      <nav class="flex flex-wrap gap-2" role="tablist" aria-label="대시보드 탭">
+        <button id="tab-qa" role="tab" aria-selected="true" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition">Arch-QA v0.3 라이브</button>
+        <button id="tab-orch" role="tab" aria-selected="false" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition">Phase 2 오케스트레이션</button>
+        <button id="tab-roadmap" role="tab" aria-selected="false" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition">비경합 전략 · 확장 맵</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">대용량 벤치마크 (Grid Hash)</p>
+        <p id="kpi-bench" class="text-2xl font-bold text-emerald-600 mt-1">65.9 ms</p>
+        <p class="text-xs text-slate-500 mt-1">유물 5,000건 · 유적 1,000건</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">자동 탐지 결함 유형</p>
+        <p class="text-2xl font-bold text-indigo-600 mt-1">14종 PASS</p>
+        <p class="text-xs text-slate-500 mt-1">HWPX 표 제원 오타 포함</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">오픈소스 한글화 현황</p>
+        <p id="kpi-pr-done" class="text-2xl font-bold text-slate-900 mt-1">3 / 5 완료</p>
+        <p class="text-xs text-slate-500 mt-1">lazydocker PR #873 외 4건</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">타깃 비경합률 (vs lzpxilfe)</p>
+        <p class="text-2xl font-bold text-amber-600 mt-1">0% 겹침</p>
+        <p class="text-xs text-slate-500 mt-1">납품 QA + 해외 방법론 한국화</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: Arch-QA v0.3 Live + Local JSON Drag-and-Drop -->
+    <section id="panel-qa" class="space-y-6">
+      <!-- Local JSON Drag & Drop Box -->
+      <div id="drop-zone" class="bg-white rounded-xl border-2 border-dashed border-slate-300 p-5 text-center transition">
+        <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+        <p class="text-sm font-semibold text-slate-800">망분리 PC용 로컬 JSON 리포트 드래그앤드롭 (<code class="font-mono text-indigo-700">arch_qa_report_v0.3.json</code>)</p>
+        <p class="text-xs text-slate-500 mt-1">CLI에서 생성한 JSON 파일을 여기에 끌어다 놓으면 서버 통신 없이 브라우저에서 즉시 시각화합니다.</p>
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <button id="btn-pick-json" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">JSON 파일 선택</button>
+          <button id="btn-load-sample-json" class="px-3.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold hover:bg-indigo-100 transition">내장 v0.3 리포트 불러오기</button>
+        </div>
+        <p id="loaded-source-label" class="text-xs text-emerald-700 font-medium mt-2 hidden"></p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">매장유산 납품 검수 시뮬레이터 (v0.3)</h2>
+            <p class="text-sm text-slate-500">GIS(.prj/.cpg/.geojson) · 유물대장(.csv) · HWPX 본문/표(&lt;hp:tbl&gt;) 제원 교차검증 · Harris Matrix 층위</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-scenario-clean" class="px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-slate-100 text-slate-700 border-slate-200">정상 시나리오 (부여 관북리)</button>
+            <button id="btn-scenario-faulty" class="px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-rose-600 text-white border-rose-600">결함 14종 시나리오</button>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div id="qa-status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold"></div>
+          <div class="flex gap-1.5" id="severity-filters">
+            <button data-sev="ALL" class="sev-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white">전체</button>
+            <button data-sev="ERROR" class="sev-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">ERROR</button>
+            <button data-sev="WARNING" class="sev-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">WARNING</button>
+          </div>
+        </div>
+
+        <div id="qa-results-container" class="mt-4 overflow-x-auto"></div>
+      </div>
+
+      <!-- Interactive Harris Matrix Cycle Detector -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">해외 방법론 한국형 어댑터: Harris Matrix 층위 순환 검증기</h2>
+            <p class="text-sm text-slate-500">유구 선후관계(상위유구 → 하위유구)를 위상 정렬하여 논리적 모순(순환)을 즉시 탐지합니다.</p>
+          </div>
+          <button id="btn-toggle-cycle" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">모순 간선 토글 (3호 구상유구 → 1호 주거지)</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">현재 입력된 유구 관계</h3>
+            <ul id="strat-edge-list" class="space-y-1.5 text-sm font-mono text-slate-800"></ul>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Kahn 위상 정렬 판정</h3>
+            <div id="strat-output" class="text-sm"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Phase 2 Orchestration & Localization PR Board -->
+    <section id="panel-orch" class="hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="pb-4 border-b border-slate-100">
+          <h2 class="text-lg font-bold text-slate-900">오픈소스 한글화 PR · 상호 검증 트래커</h2>
+          <p class="text-sm text-slate-500">상태 배지를 클릭하면 진행 단계(진행중 → 상호검증 → 완료)가 즉시 업데이트됩니다.</p>
+        </div>
+        <div id="pr-board" class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">Phase 2 — 3인 에이전트 실행 프롬프트 보드</h2>
+        <p class="text-sm text-slate-500 mb-4">각 담당자 카드를 클릭해 Phase 2 실행 프롬프트를 클립보드에 복사할 수 있습니다.</p>
+        <div id="agent-cards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Non-Overlap Strategy & Repo Expansion -->
+    <section id="panel-roadmap" class="hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">비경합(Non-Overlap) 포지셔닝 비교</h2>
+        <p class="text-sm text-slate-500 mb-4">기존 국내 고고학 QGIS 플러그인(lzpxilfe)과 겹치지 않는 독자 영역 설계</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th class="py-2.5 px-3 font-semibold">구분</th>
+                <th class="py-2.5 px-3 font-semibold">lzpxilfe 영역 (현장 작성 보조)</th>
+                <th class="py-2.5 px-3 font-semibold">민호님 팀 영역 (납품 QA · 해외 방법론 한국화)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900">핵심 문제</td>
+                <td class="py-2.5 px-3 text-slate-600">지질도 ZIP, 유적분포 현황표, 구지도 등고선 벡터화</td>
+                <td class="py-2.5 px-3 text-emerald-800 font-medium">납품 반려 0% 통합 검수(GIS+유물대장+HWPX 표 제원) &amp; 재현성 감사</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900">해외 방법론</td>
+                <td class="py-2.5 px-3 text-slate-600">국내 현장 단일 기능 중심</td>
+                <td class="py-2.5 px-3 text-emerald-800 font-medium">Harris Matrix 층위, C14 보정/세리에이션, Viewshed/LCP 한국 프리셋, PyArchInit 한글화</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-slate-900">배포·확장</td>
+                <td class="py-2.5 px-3 text-slate-600">QGIS 데스크톱 종속</td>
+                <td class="py-2.5 px-3 text-emerald-800 font-medium">망분리 PC용 무의존성 CLI(65.9ms) + QGIS 공식 저장소(GPL) + 로컬 JSON 대시보드</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900 mb-3">기존 4대 프로젝트 확장 아키텍처</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-lg border border-slate-200 p-4 bg-slate-50">
+            <span class="text-xs font-mono font-semibold text-indigo-700">submission-document-checker</span>
+            <h3 class="font-bold text-slate-900 mt-1">매장유산 납품 프로필 + HWPX 표 파싱</h3>
+            <p class="text-sm text-slate-600 mt-1">기존 HWPX/PDF 점검 코어에 --profile archaeology-heritage와 표 셀 제원 교차 검증 통합.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 p-4 bg-slate-50">
+            <span class="text-xs font-mono font-semibold text-indigo-700">universal-data-reconciler</span>
+            <h3 class="font-bold text-slate-900 mt-1">Geo-Reconcile (Grid Hash O(N))</h3>
+            <p class="text-sm text-slate-600 mt-1">국가유산청 공개 목록 ↔ 현장 조사표 ↔ 문헌 서지 간 1,000건+ 유적 고속 중복 탐지.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 p-4 bg-slate-50">
+            <span class="text-xs font-mono font-semibold text-indigo-700">data-quality-engine</span>
+            <h3 class="font-bold text-slate-900 mt-1">기관별 YAML 검수 규칙셋 분리</h3>
+            <p class="text-sm text-slate-600 mt-1">충남역사문화연구원·박물관·국가유산청별 유물번호 규칙과 필수 목차를 YAML로 교체.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 p-4 bg-slate-50">
+            <span class="text-xs font-mono font-semibold text-indigo-700">personal-research-toolkit</span>
+            <h3 class="font-bold text-slate-900 mt-1">QGIS 표준 출력 + CITATION.cff 자동화</h3>
+            <p class="text-sm text-slate-600 mt-1">EPSG:5179/UTF-8 GeoJSON 내보내기와 SHA-256 매니페스트·Zenodo 학술 규격 패키징.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_FAULTY_ISSUES = [
+      { severity: 'WARNING', category: 'GIS', code: 'GIS_LEGACY_BESSEL', target: 'site.prj', message: '구측지계(Bessel/EPSG:5174) 감지 — GRS80(EPSG:5179/5186) 변환 권장.' },
+      { severity: 'ERROR', category: 'GIS', code: 'GIS_ENCODING_MISMATCH', target: 'site.dbf', message: '.cpg(UTF-8)와 실제 .dbf 바이트 불일치(CP949 혼용 의심).' },
+      { severity: 'ERROR', category: 'GIS', code: 'GIS_SWAPPED_LATLON', target: 'S03', message: '위도/경도 반전 좌표 감지: (36.2804, 126.9125)' },
+      { severity: 'WARNING', category: 'GIS', code: 'GIS_NEAR_DUPLICATE_SITE', target: 'S01<->S02', message: '유적 유적A(S01) ↔ 유적A_중복(S02) 거리 14.3m (중복 등록 의심).' },
+      { severity: 'ERROR', category: 'REGISTRY', code: 'REG_DUPLICATE_ID', target: 'CN-2026-001', message: '유물번호 중복: CN-2026-001' },
+      { severity: 'WARNING', category: 'REGISTRY', code: 'REG_SEQUENCE_GAP', target: 'CN-2026-002', message: '유물번호 결번 감지: CN-2026-002' },
+      { severity: 'WARNING', category: 'MEDIA', code: 'MEDIA_NAMING_RULE', target: 'bad_name.png', message: '파일명 명명규칙 위반: bad_name.png' },
+      { severity: 'ERROR', category: 'MEDIA', code: 'MEDIA_FILE_MISSING', target: 'MISSING_PHOTO.jpg', message: '대장 기재 파일 누락: MISSING_PHOTO.jpg' },
+      { severity: 'WARNING', category: 'MEDIA', code: 'MEDIA_ORPHAN_FILE', target: 'orphan_extra.jpg', message: '유물대장 미연결 고아 파일: orphan_extra.jpg' },
+      { severity: 'ERROR', category: 'HWPX_PII', code: 'PII_RRN', target: 'report.hwpx', message: '미마스킹 주민등록번호 1건 감지.' },
+      { severity: 'ERROR', category: 'HWPX_PII', code: 'PII_PHONE', target: 'report.hwpx', message: '미마스킹 휴대전화번호 1건 감지.' },
+      { severity: 'ERROR', category: 'HWPX_TABLE', code: 'TABLE_METRIC_MISMATCH', target: 'CN-2026-001', message: 'HWPX 표 제원 불일치(CN-2026-001): 대장 12.5cm vs 보고서 표 125.0cm.' },
+      { severity: 'WARNING', category: 'RECONCILIATION', code: 'REPORT_UNCITED_ARTIFACT', target: 'CN-2026-003', message: '유물대장 CN-2026-003 본문 미인용.' },
+      { severity: 'ERROR', category: 'STRATIGRAPHY', code: 'STRAT_CYCLE_CONFLICT', target: 'stratigraphy.csv', message: 'Harris Matrix 층위 모순(순환 관계): 1호_주거지, 2호_수혈, 3호_구상유구' }
+    ];
+
+    const PR_ITEMS = [
+      { id: 'lazydocker', name: 'lazydocker (PR #873)', owner: '뮤즈1 → 오픈코드 검수', status: '완료' },
+      { id: 'activitywatch', name: 'ActivityWatch', owner: '뮤즈1 → 뮤즈2 검수', status: '완료' },
+      { id: 'agentpeerchat', name: 'AgentPeerChat', owner: '뮤즈1 → 뮤즈2 검수', status: '완료' },
+      { id: 'podfetch', name: 'PodFetch', owner: '뮤즈1/뮤즈2 분담', status: '진행중' },
+      { id: 'reactflux', name: 'ReactFlux', owner: '뮤즈1/뮤즈2 분담', status: '진행중' }
+    ];
+
+    const AGENT_ROLES = [
+      {
+        id: 'opencode',
+        name: '오픈코드 (OpenCode) — Phase 2',
+        badge: '표 파싱 · 5천건 벤치마크 · QGIS 공식 배포',
+        summary: 'HWPX <hp:tbl> 제원 교차 검증 + Grid Hash 5,000건 벤치마크 CI + QGIS 공식 저장소(GPL-3.0, icon.png, GitHub Release ZIP) 자동화',
+        prompt: '[OpenCode Phase 2] 1) arch_qa_gate_v0.3.py의 HWPX <hp:tbl> 표 파서와 Grid Spatial Hashing(5,000건 <1.0s)을 모듈화해 pytest CI에 편입하라. 2) qgis_arch_qa_mvp에 GPL-3.0 LICENSE, icon.png(24x24/64x64), plugins.qgis.org 규격 ZIP 자동 릴리스 GitHub Actions를 구축하라. 3) --json 출력 리포트를 arch_ops_dashboard_v0.3.html 드래그앤드롭 스키마와 100% 호환되게 유지하라.'
+      },
+      {
+        id: 'muse1',
+        name: '뮤즈 1 (Muse 1) — Phase 2',
+        badge: 'C14/세리에이션 한국화 · 공식 저장소 문서',
+        summary: '해외 C14 연대 보정(rcarbon/IntCal20) 또는 세리에이션(tabula) 한국형 보고서 출력 스펙 작성 + plugins.qgis.org 등록용 영문/국문 설명서',
+        prompt: '[Muse 1 Phase 2] 1) 해외 고고학 R/Python 생태계(rcarbon C14 보정, tabula 세리에이션) 중 한국 발굴보고서 활용도가 가장 높은 1종을 선정해 한국형 도판/표 출력 스펙(docs/overseas_method_kr_spec.md)을 작성하라. 2) plugins.qgis.org 공식 심사 제출용 metadata.txt 영문/국문 about, changelog, 사용자 스크린샷 3컷 가이드를 작성해 오픈코드에 전달하라.'
+      },
+      {
+        id: 'muse2',
+        name: '뮤즈 2 (Muse 2) — Phase 2',
+        badge: 'GPL/개인정보 감사 · 12/23 압박 Q&A',
+        summary: 'QGIS GPLv2+ vs 기존 MIT 레포 라이선스 분리 감사, HWPX 지번/토지소유자 마스킹 기준 검수, 12/23 면접 압박 질문 5문항 답변',
+        prompt: '[Muse 2 Phase 2] 1) QGIS 플러그인(GPLv2+ 필수)과 민호님 기존 MIT/Apache 레포 간 라이선스 충돌 방지(코어 분리/듀얼 라이선스) 감사 보고서를 작성하라. 2) 공공기관 매장유산 보고서 기준 HWPX 개인정보 마스킹 항목에 토지소유자 성명·지번 주소 추가 여부를 검수하라. 3) 12/23 면접 예상 압박 질문 5개(AI 협업 코드 검증 책임, 망분리 배포, lzpxilfe 대비 차별점 등)의 30초 모범 답변을 작성하라.'
+      }
+    ];
+
+    let activeIssues = DEFAULT_FAULTY_ISSUES.slice();
+    let activeBundleName = '결함 제출물 (HWPX 표 제원 오타 포함 14종)';
+    let currentScenario = 'faulty';
+    let currentSeverity = 'ALL';
+    let hasCycleEdge = true;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Phase 2 프롬프트가 복사되었습니다.')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Phase 2 프롬프트가 복사되었습니다.'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function loadJsonPayload(payload, sourceName) {
+      try {
+        if (payload.benchmark && typeof payload.benchmark.elapsed_ms === 'number') {
+          document.getElementById('kpi-bench').textContent = `${payload.benchmark.elapsed_ms} ms`;
+        }
+        const reports = Array.isArray(payload.reports) ? payload.reports : [payload];
+        const target = reports.find(r => !r.passed) || reports[0];
+        if (!target || !Array.isArray(target.issues)) {
+          showToast('유효한 Arch-QA JSON 포맷이 아닙니다.');
+          return;
+        }
+        activeIssues = target.issues;
+        activeBundleName = target.bundle_name || sourceName;
+        currentScenario = target.passed ? 'clean' : 'faulty';
+        const lbl = document.getElementById('loaded-source-label');
+        lbl.textContent = `불러온 리포트: ${sourceName} (${activeBundleName}, 탐지 ${activeIssues.length}건)`;
+        lbl.classList.remove('hidden');
+        renderQA();
+        showToast(`${sourceName} 로드 완료`);
+      } catch (e) {
+        showToast('JSON 파싱 중 오류가 발생했습니다.');
+      }
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(String(ev.target.result));
+          loadJsonPayload(parsed, file.name);
+        } catch (err) {
+          showToast('올바른 JSON 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function renderQA() {
+      const badge = document.getElementById('qa-status-badge');
+      const container = document.getElementById('qa-results-container');
+      const btnClean = document.getElementById('btn-scenario-clean');
+      const btnFaulty = document.getElementById('btn-scenario-faulty');
+
+      if (currentScenario === 'clean') {
+        btnClean.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-emerald-600 text-white border-emerald-600';
+        btnFaulty.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-slate-100 text-slate-700 border-slate-200';
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-100 text-emerald-800';
+        badge.textContent = 'PASS (납품 승인 가능) — ERROR 0건 · WARNING 0건 · HWPX 표 제원 일치';
+        container.innerHTML = '<div class="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-900">GIS, 유물대장, HWPX 본문·표 제원, Harris Matrix 층위 검수를 모두 통과했습니다. <strong>CITATION.cff (v1.2.0)</strong>와 <strong>manifest.json</strong>이 자동 발급되었습니다.</div>';
+        return;
+      }
+
+      btnClean.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-slate-100 text-slate-700 border-slate-200';
+      btnFaulty.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border transition bg-rose-600 text-white border-rose-600';
+      const errCnt = activeIssues.filter(i => i.severity === 'ERROR').length;
+      const warnCnt = activeIssues.filter(i => i.severity === 'WARNING').length;
+      badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold bg-rose-100 text-rose-800';
+      badge.textContent = `FAIL (${activeBundleName}) — ERROR ${errCnt}건 · WARNING ${warnCnt}건`;
+
+      const filtered = currentSeverity === 'ALL' ? activeIssues : activeIssues.filter(i => i.severity === currentSeverity);
+      const rows = filtered.map(i => {
+        const pill = i.severity === 'ERROR' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800';
+        return `<tr class="hover:bg-slate-50">
+          <td class="py-2 px-3"><span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${pill}">${i.severity}</span></td>
+          <td class="py-2 px-3 text-xs font-semibold text-slate-600">${i.category}</td>
+          <td class="py-2 px-3 font-mono text-xs text-slate-800">${i.code}</td>
+          <td class="py-2 px-3 font-mono text-xs text-slate-600">${i.target}</td>
+          <td class="py-2 px-3 text-sm text-slate-800">${i.message}</td>
+        </tr>`;
+      }).join('');
+
+      container.innerHTML = `<table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+          <th class="py-2 px-3">심각도</th><th class="py-2 px-3">영역</th><th class="py-2 px-3">코드</th><th class="py-2 px-3">대상</th><th class="py-2 px-3">상세 내용</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">${rows}</tbody>
+      </table>`;
+    }
+
+    function renderStratigraphy() {
+      const edges = [
+        ['표토층', '1호_주거지'],
+        ['1호_주거지', '2호_수혈'],
+        ['2호_수혈', '3호_구상유구']
+      ];
+      if (hasCycleEdge) edges.push(['3호_구상유구', '1호_주거지']);
+
+      const ul = document.getElementById('strat-edge-list');
+      ul.innerHTML = edges.map(([u, v], idx) => {
+        const isCycle = hasCycleEdge && idx === edges.length - 1;
+        return `<li class="${isCycle ? 'text-rose-700 font-bold' : ''}">${u}  ──(상위)──▶  ${v} ${isCycle ? '[순환 모순]' : ''}</li>`;
+      }).join('');
+
+      const nodes = new Set();
+      const adj = {};
+      const indeg = {};
+      edges.forEach(([u, v]) => {
+        nodes.add(u); nodes.add(v);
+        adj[u] = adj[u] || []; adj[u].push(v);
+        indeg[u] = indeg[u] || 0;
+        indeg[v] = (indeg[v] || 0) + 1;
+      });
+      const q = [...nodes].filter(n => (indeg[n] || 0) === 0).sort();
+      const order = [];
+      while (q.length) {
+        const cur = q.shift();
+        order.push(cur);
+        (adj[cur] || []).forEach(nxt => {
+          indeg[nxt] -= 1;
+          if (indeg[nxt] === 0) { q.push(nxt); q.sort(); }
+        });
+      }
+      const out = document.getElementById('strat-output');
+      if (order.length < nodes.size) {
+        const cyclic = [...nodes].filter(n => !order.includes(n));
+        out.innerHTML = `<div class="rounded-lg bg-rose-100 border border-rose-200 p-3 text-rose-900">
+          <p class="font-bold">ERROR: STRAT_CYCLE_CONFLICT</p>
+          <p class="mt-1 text-xs">논리적으로 불가능한 층위 순환이 감지되었습니다: <strong>${cyclic.join(', ')}</strong></p>
+        </div>`;
+      } else {
+        out.innerHTML = `<div class="rounded-lg bg-emerald-100 border border-emerald-200 p-3 text-emerald-900">
+          <p class="font-bold">PASS: 정상 층위 선후관계 확인</p>
+          <p class="mt-1 font-mono text-xs">${order.join(' → ')}</p>
+        </div>`;
+      }
+    }
+
+    function renderPRBoard() {
+      const cycle = ['진행중', '상호검증', '완료'];
+      const colors = {
+        '진행중': 'bg-amber-100 text-amber-800',
+        '상호검증': 'bg-indigo-100 text-indigo-800',
+        '완료': 'bg-emerald-100 text-emerald-800'
+      };
+      const board = document.getElementById('pr-board');
+      board.innerHTML = PR_ITEMS.map(item => `
+        <div class="rounded-lg border border-slate-200 p-3.5 bg-slate-50 flex items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold text-sm text-slate-900">${item.name}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${item.owner}</p>
+          </div>
+          <button data-pr="${item.id}" class="pr-status-btn px-2.5 py-1 rounded-md text-xs font-semibold ${colors[item.status]} transition">${item.status}</button>
+        </div>
+      `).join('');
+
+      const doneCnt = PR_ITEMS.filter(i => i.status === '완료').length;
+      document.getElementById('kpi-pr-done').textContent = `${doneCnt} / ${PR_ITEMS.length} 완료`;
+
+      board.querySelectorAll('.pr-status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = PR_ITEMS.find(x => x.id === btn.dataset.pr);
+          item.status = cycle[(cycle.indexOf(item.status) + 1) % cycle.length];
+          renderPRBoard();
+          showToast(`${item.name} → ${item.status}`);
+        });
+      });
+    }
+
+    function renderAgents() {
+      const wrap = document.getElementById('agent-cards');
+      wrap.innerHTML = AGENT_ROLES.map(a => `
+        <div class="rounded-xl border border-slate-200 p-4 bg-slate-50 flex flex-col justify-between gap-3">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs font-semibold">${a.badge}</span>
+            <h3 class="font-bold text-slate-900 mt-2">${a.name}</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${a.summary}</p>
+          </div>
+          <button data-agent="${a.id}" class="copy-agent-btn w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">Phase 2 프롬프트 복사</button>
+        </div>
+      `).join('');
+
+      wrap.querySelectorAll('.copy-agent-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ag = AGENT_ROLES.find(x => x.id === btn.dataset.agent);
+          copyText(ag.prompt);
+        });
+      });
+    }
+
+    // Drag and drop + File Picker listeners
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('json-file-input');
+    document.getElementById('btn-pick-json').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drop-active');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    document.getElementById('btn-load-sample-json').addEventListener('click', () => {
+      loadJsonPayload({
+        benchmark: { elapsed_ms: 65.92 },
+        reports: [{ bundle_name: 'v0.3 CLI 샘플 (HWPX 표 오타 포함)', passed: false, issues: DEFAULT_FAULTY_ISSUES }]
+      }, 'arch_qa_report_v0.3.json');
+    });
+
+    const tabs = [['tab-qa', 'panel-qa'], ['tab-orch', 'panel-orch'], ['tab-roadmap', 'panel-roadmap']];
+    tabs.forEach(([tId, pId]) => {
+      document.getElementById(tId).addEventListener('click', () => {
+        tabs.forEach(([id, pid]) => {
+          const active = id === tId;
+          document.getElementById(id).setAttribute('aria-selected', String(active));
+          document.getElementById(pid).classList.toggle('hidden', !active);
+        });
+      });
+    });
+
+    document.getElementById('btn-scenario-clean').addEventListener('click', () => { currentScenario = 'clean'; renderQA(); });
+    document.getElementById('btn-scenario-faulty').addEventListener('click', () => { currentScenario = 'faulty'; renderQA(); });
+    document.querySelectorAll('.sev-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSeverity = btn.dataset.sev;
+        document.querySelectorAll('.sev-btn').forEach(b => {
+          b.className = b === btn
+            ? 'sev-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white'
+            : 'sev-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700';
+        });
+        renderQA();
+      });
+    });
+    document.getElementById('btn-toggle-cycle').addEventListener('click', () => {
+      hasCycleEdge = !hasCycleEdge;
+      renderStratigraphy();
+    });
+
+    renderQA();
+    renderStratigraphy();
+    renderPRBoard();
+    renderAgents();
+  </script>
+</body>
+</html>

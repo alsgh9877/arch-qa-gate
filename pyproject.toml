@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arch-qa-gate"
-version = "0.1.0"
-description = "Read-only pre-delivery checks for Korean heritage reports, artifact registries, GIS coordinates, and stratigraphic matrices"
+version = "0.3.0"
+description = "Read-only pre-delivery QA for Korean heritage excavation deliverables: GIS, artifact registry, HWPX tables and privacy, Harris Matrix, reproducible manifests, offline dashboard JSON"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
