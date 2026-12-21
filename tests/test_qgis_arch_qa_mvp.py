@@ -41,7 +41,7 @@ def test_metadata_matches_official_review_requirements() -> None:
     assert "TABLE_METRIC_MISMATCH" in meta["changelog"]
     assert "0.3.0" in meta["changelog"] and "0.2.0" in meta["changelog"]
     assert "offline dashboard" in meta["about"]
-    assert meta["email"] == "alsgh3815@gmail.com"
+    assert meta["email"] == "66027563+alsgh9877@users.noreply.github.com"
     assert meta["repository"] == "https://github.com/alsgh9877/arch-qa-gate"
     assert meta["tracker"] == "https://github.com/alsgh9877/arch-qa-gate/issues"
     assert meta["homepage"] == "https://minhoso.me/"
