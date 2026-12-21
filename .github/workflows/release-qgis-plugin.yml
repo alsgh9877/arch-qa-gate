@@ -31,6 +31,9 @@ jobs:
           allowed = {f"v{version}", f"qgis-v{version}"}
           if tag not in allowed:
               sys.exit(f"tag {tag} does not match metadata version {version} ({sorted(allowed)})")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"PLUGIN_VERSION={version}\n")
+              env_file.write(f"PLUGIN_ZIP=qgis_arch_qa_mvp-{version}.zip\n")
           print(f"tag {tag} matches metadata version {version}")
           PY
       - name: Lint
@@ -44,10 +47,10 @@ jobs:
         run: python arch_qa_gate_v0.3.py --benchmark
       - name: Build official-spec ZIP (refuses unresolved placeholders)
         run: |
-          python tools/build_qgis_zip.py --strict --out "dist/qgis_arch_qa_mvp-0.3.0.zip"
+          python tools/build_qgis_zip.py --strict --out "dist/${PLUGIN_ZIP}"
           python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("dist/qgis_arch_qa_mvp-0.3.0.zip") as zf:
+          import os, zipfile
+          with zipfile.ZipFile(f"dist/{os.environ['PLUGIN_ZIP']}") as zf:
               names = zf.namelist()
           required = [
               "qgis_arch_qa_mvp/metadata.txt",
@@ -66,13 +69,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum qgis_arch_qa_mvp-0.3.0.zip > SHA256SUMS.txt
+          sha256sum "${PLUGIN_ZIP}" > SHA256SUMS.txt
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" \
-              qgis_arch_qa_mvp-0.3.0.zip SHA256SUMS.txt --clobber
+              "${PLUGIN_ZIP}" SHA256SUMS.txt --clobber
           else
             gh release create "${GITHUB_REF_NAME}" \
-              qgis_arch_qa_mvp-0.3.0.zip SHA256SUMS.txt \
+              "${PLUGIN_ZIP}" SHA256SUMS.txt \
               --title "qgis_arch_qa_mvp ${GITHUB_REF_NAME}" \
               --generate-notes
           fi

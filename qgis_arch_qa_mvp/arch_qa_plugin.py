@@ -36,7 +36,7 @@ def _core_root() -> Path:
     if (repo_root / "arch_qa_gate" / "v03.py").is_file():
         return repo_root
     raise FileNotFoundError(
-        "arch_qa_gate core not found. Install the official plugin ZIP or set PYTHONPATH."
+        "arch_qa_gate 코어 패키지를 찾을 수 없습니다. 공식 플러그인 ZIP을 설치하거나 PYTHONPATH를 설정하세요."
     )
 
 
@@ -75,7 +75,7 @@ def _find_python(python_executable: str | None = None) -> str:
         if path.is_file():
             return str(path)
     raise FileNotFoundError(
-        "Python interpreter not found. Set ARCH_QA_PYTHON to a Python 3.10+ executable."
+        "Python 실행 파일을 찾을 수 없습니다. ARCH_QA_PYTHON 환경 변수에 Python 3.10+ 경로를 지정하세요."
     )
 
 
@@ -117,16 +117,16 @@ def run_gate_cli(
     # Exit code 1 means the gate ran and found ERRORs; anything else is a crash.
     if proc.returncode not in (0, 1):
         detail = (proc.stderr or proc.stdout or "").strip()[-500:]
-        raise RuntimeError(f"arch_qa_gate CLI failed ({proc.returncode}): {detail}")
+        raise RuntimeError(f"arch_qa_gate CLI 실행 실패 (종료 코드 {proc.returncode}): {detail}")
     try:
         if out_json is not None:
             payload = json.loads(Path(out_json).read_text(encoding="utf-8"))
         else:
             payload = json.loads(proc.stdout)
     except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"arch_qa_gate CLI returned invalid JSON: {exc}") from exc
+        raise RuntimeError(f"arch_qa_gate CLI가 올바른 JSON을 반환하지 않았습니다: {exc}") from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("reports"), list):
-        raise RuntimeError("arch_qa_gate CLI JSON does not contain a reports array.")
+        raise RuntimeError("arch_qa_gate CLI JSON 결과에 reports 배열이 없습니다.")
     return payload
 
 
@@ -232,7 +232,9 @@ class ArchQAGatePlugin:
 
     def run(self) -> None:
         if not HAS_QGIS:
-            raise RuntimeError("QGIS GUI is not available; use run_headless() in CLI/CI.")
+            raise RuntimeError(
+                "QGIS GUI 환경을 사용할 수 없습니다. CLI/CI에서는 run_headless()를 사용하세요."
+            )
         folder = QFileDialog.getExistingDirectory(
             self.iface.mainWindow(), "검수할 매장유산 납품물 폴더 선택"
         )

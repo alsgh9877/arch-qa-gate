@@ -50,6 +50,7 @@ REQUIRED_METADATA = (
     "icon",
     "changelog",
 )
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:[.-][0-9A-Za-z]+)*$")
 PLACEHOLDER_RE = re.compile(r"REPLACE_WITH|example\.com")
 PLUGIN_FILES = (
     "metadata.txt",
@@ -96,8 +97,8 @@ def validate(strict: bool = False) -> dict[str, object]:
     missing = [key for key in REQUIRED_METADATA if not metadata.get(key)]
     if missing:
         raise ValueError(f"metadata.txt missing required keys: {missing}")
-    if metadata["version"] != "0.3.0":
-        raise ValueError(f"unexpected plugin version: {metadata['version']}")
+    if not SEMVER_RE.match(metadata["version"]):
+        raise ValueError(f"invalid plugin version format: {metadata['version']}")
     if float(metadata["qgisMaximumVersion"]) < 3.99:
         raise ValueError("qgisMaximumVersion must be at least 3.99")
 

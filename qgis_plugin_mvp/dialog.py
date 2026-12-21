@@ -112,7 +112,7 @@ class ArchQaGatePlugin:
 
     def initGui(self) -> None:  # noqa: N802 (QGIS naming convention)
         if not QT_AVAILABLE:
-            raise RuntimeError("QGIS PyQt environment is required to run this plugin.")
+            raise RuntimeError("이 플러그인을 실행하려면 QGIS PyQt 환경이 필요합니다.")
         self.action = QAction("Arch QA Gate", self.iface.mainWindow())
         self.action.triggered.connect(self.run)
         self.iface.addToolBarIcon(self.action)
@@ -126,6 +126,7 @@ class ArchQaGatePlugin:
 
     def run(self) -> None:
         if not QT_AVAILABLE:
-            raise RuntimeError("QGIS PyQt environment is required to run this plugin.")
+            raise RuntimeError("이 플러그인을 실행하려면 QGIS PyQt 환경이 필요합니다.")
         dialog = ArchQaGateDialog(self.iface, self.iface.mainWindow())
-        dialog.exec_()
+        exec_fn = getattr(dialog, "exec", None) or getattr(dialog, "exec_")
+        exec_fn()

@@ -24,8 +24,10 @@ def test_release_workflow_runs_on_tag_push_and_publishes_zip() -> None:
     assert '"v*"' in text and '"qgis-v*"' in text
     assert "contents: write" in text
     assert "tools/build_qgis_zip.py --strict" in text
-    assert "sha256sum qgis_arch_qa_mvp-0.3.0.zip" in text
+    assert 'PLUGIN_ZIP=qgis_arch_qa_mvp-{version}.zip' in text
+    assert 'sha256sum "${PLUGIN_ZIP}"' in text
     assert "gh release create" in text
-    assert "qgis_arch_qa_mvp-0.3.0.zip" in text
+    assert '"${PLUGIN_ZIP}"' in text
+    assert "qgis_arch_qa_mvp-0.3.0.zip" not in text
     assert "qgis_arch_qa_mvp/LICENSE" in text
     assert "qgis_arch_qa_mvp/metadata.txt" in text
