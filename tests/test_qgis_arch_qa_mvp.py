@@ -31,7 +31,7 @@ def _metadata() -> dict[str, str]:
 def test_metadata_matches_official_review_requirements() -> None:
     meta = _metadata()
     assert meta["name"] == "Arch-QA Gate Korea"
-    assert meta["version"] == "0.3.0"
+    assert meta["version"] == "0.3.1"
     assert meta["qgisMinimumVersion"] == "3.28"
     assert meta["qgisMaximumVersion"] == "3.99"
     assert meta["icon"] == "icon.png"
@@ -39,7 +39,7 @@ def test_metadata_matches_official_review_requirements() -> None:
     assert meta["experimental"] == "True"
     assert meta["deprecated"] == "False"
     assert "TABLE_METRIC_MISMATCH" in meta["changelog"]
-    assert "0.3.0" in meta["changelog"] and "0.2.0" in meta["changelog"]
+    assert all(v in meta["changelog"] for v in ("0.3.1", "0.3.0", "0.2.0"))
     assert "offline dashboard" in meta["about"]
     assert meta["email"] == "66027563+alsgh9877@users.noreply.github.com"
     assert meta["repository"] == "https://github.com/alsgh9877/arch-qa-gate"
@@ -109,7 +109,7 @@ def test_plugin_class_factory_and_headless_cli_run(tmp_path: Path) -> None:
 
 
 def test_built_zip_matches_official_structure(tmp_path: Path) -> None:
-    out_zip = tmp_path / "qgis_arch_qa_mvp-0.3.0.zip"
+    out_zip = tmp_path / "qgis_arch_qa_mvp-0.3.1.zip"
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "build_qgis_zip.py"), "--out", str(out_zip)],
@@ -120,7 +120,7 @@ def test_built_zip_matches_official_structure(tmp_path: Path) -> None:
         env=env,
     )
     summary = json.loads(proc.stdout)
-    assert summary["version"] == "0.3.0"
+    assert summary["version"] == "0.3.1"
     assert summary["pending_placeholders"] == []
     with zipfile.ZipFile(out_zip) as archive:
         names = set(archive.namelist())

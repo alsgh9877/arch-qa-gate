@@ -3,7 +3,7 @@ name=Arch-QA Gate Korea
 qgisMinimumVersion=3.28
 qgisMaximumVersion=3.99
 description=Quality gate for Korean archaeological excavation deliverables: GIS, artifact registry, HWPX report tables, Harris Matrix and privacy checks in one dependency-free plugin.
-version=0.3.0
+version=0.3.1
 author=Minho
 email=66027563+alsgh9877@users.noreply.github.com
 about=Arch-QA Gate Korea checks an excavation deliverable bundle before submission to a public institution. It validates GIS layers (legacy Bessel CRS, CP949/UTF-8 encoding mismatches, swapped latitude/longitude, near-duplicate sites), the artifact registry (duplicate IDs, sequence gaps, orphan or missing media files), HWPX report documents (unmasked personal data, artifact measurement tables cross-checked against the registry, uncited artifacts) and stratigraphy (Harris Matrix cycle detection). Results are exported as JSON for an offline dashboard, and every bundle gets a SHA-256 manifest and a CITATION.cff. The core has no third-party dependencies, so it runs on network-isolated government PCs. License: this QGIS plugin wrapper and any bundled core copy are distributed under GPL-3.0-or-later (see LICENSE); the upstream core engine repository remains MIT. Korean deliverable conventions (EPSG:5179/5186, HWPX tables, artifact numbering) are first-class, while the stratigraphy check follows the international Harris Matrix method.
@@ -15,5 +15,6 @@ tags=archaeology,korea,qa,harris-matrix,crs,epsg5179,hwpx,reproducibility
 icon=icon.png
 experimental=True
 deprecated=False
-changelog=0.3.0 - HWPX table measurement cross-check (TABLE_METRIC_MISMATCH), privacy masking gate (PRIVACY_MASK_REQUIRED), 5,000-artifact benchmark under 1s, offline dashboard JSON.
+changelog=0.3.1 - Korean UI error messages, PyQt6 dialog compatibility.
+    0.3.0 - HWPX table measurement cross-check (TABLE_METRIC_MISMATCH), privacy masking gate (PRIVACY_MASK_REQUIRED), 5,000-artifact benchmark under 1s, offline dashboard JSON.
     0.2.0 - QGIS plugin scaffolding with dependency-free QA core.
