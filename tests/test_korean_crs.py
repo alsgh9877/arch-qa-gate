@@ -87,3 +87,35 @@ def test_real_locations_pass(name: str, epsg: int, x: float, y: float) -> None:
 def test_swapped_seoul_in_central_belt_is_still_detected() -> None:
     result = gis.validate_points([gis.Point("Seoul", 552_273.0, 198_233.0, 5186)])
     assert "GIS_AXIS_SWAPPED" in {f.code for f in result.findings}
+
+
+@pytest.mark.parametrize("name", ["GRS80", "GRS 80", "GRS_1980", "GRS 1980"])
+def test_grs80_spellings_are_the_same_ellipsoid(name: str) -> None:
+    text = tm(200000.0, 600000.0, 127.0, sph=name).replace("298.257]", "298.257222101]")
+    assert crs.identify_epsg(text) == 5186
+
+
+def test_other_ellipsoid_is_not_grs80() -> None:
+    assert crs.identify_epsg(tm(200000.0, 600000.0, 127.0, sph="WGS_1984")) is None
+    bessel = tm(200000.0, 600000.0, 127.0, sph="GRS80").replace("6378137.0", "6377397.155")
+    assert crs.identify_epsg(bessel) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "epsg", "x", "y"),
+    [
+        ("Daejeon", 5186, 234_559.0, 417_061.0),
+        ("Jeonju", 5186, 213_374.0, 358_526.0),
+        ("Gyeongju", 5187, 220_324.0, 362_090.0),
+        ("Busan", 5187, 206_832.0, 287_067.0),
+    ],
+)
+def test_swapped_pair_inside_envelope_is_detected_by_land(name: str, epsg: int, x: float, y: float) -> None:
+    assert not gis.validate_points([gis.Point(name, x, y, epsg)]).findings
+    codes = {f.code for f in gis.validate_points([gis.Point(name, y, x, epsg)]).findings}
+    assert codes == {"GIS_AXIS_SWAPPED"}
+
+
+def test_pair_on_land_both_ways_is_accepted() -> None:
+    """Known limit: swapped Suncheon is also a land position, so it is not flagged."""
+    assert not gis.validate_points([gis.Point("Suncheon", 261_656.0, 244_485.0, 5186)]).findings

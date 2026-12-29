@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from .korea_area import looks_swapped
 from .models import CheckResult, Severity
 
 EARTH_RADIUS_M = 6371008.8
@@ -25,8 +26,9 @@ EARTH_RADIUS_M = 6371008.8
 # enough to catch swapped axes or a mismatched datum.
 # The four 2010 belts share false easting/northing, so plane coordinates alone
 # cannot tell them apart; ``detect_epsg`` reports the Central Belt for all four.
-# Southern sites have small northings (Gimhae ~294 km, Jeju ~101 km). There a
-# swapped pair can also be a valid location, so axis swaps are not detectable.
+# Southern sites have small northings (Gimhae ~294 km, Jeju ~101 km), so a swapped
+# pair can stay inside the envelope; ``looks_swapped`` checks land position too.
+# When both orders fall on land the pair is accepted: one point cannot settle it.
 _BELT_BOUNDS = {"x": (50_000.0, 450_000.0), "y": (40_000.0, 800_000.0)}
 EPSG_BOUNDS: dict[int, dict[str, tuple[float, float]]] = {
     4326: {"x": (124.0, 132.5), "y": (33.0, 39.5)},
@@ -190,8 +192,9 @@ def validate_points(
             bounds["x"][0] <= point.x <= bounds["x"][1]
             and bounds["y"][0] <= point.y <= bounds["y"][1]
         )
-        if not inside:
-            swapped = (
+        land_swap = looks_swapped(point.x, point.y, point.epsg)
+        if not inside or land_swap:
+            swapped = land_swap or (
                 bounds["x"][0] <= point.y <= bounds["x"][1]
                 and bounds["y"][0] <= point.x <= bounds["y"][1]
             )

@@ -26,6 +26,9 @@ _KOREA_TM: dict[int, tuple[float, float, float, float]] = {
 SUPPORTED_PRJ_EPSG: tuple[int, ...] = (5179, 5185, 5186, 5187, 5188, 4326)
 
 _PARAM_RE = re.compile(r'PARAMETER\s*\[\s*"([^"]+)"\s*,\s*([-+0-9.eE]+)\s*\]', re.IGNORECASE)
+_SPHEROID_RE = re.compile(
+    r'(?:SPHEROID|ELLIPSOID)\s*\[\s*"([^"]*)"\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)', re.IGNORECASE
+)
 _AUTHORITY_RE = re.compile(r'AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]\s*\]\s*$', re.IGNORECASE)
 _EPSG_RE = re.compile(r"EPSG\s*[:_]\s*(\d{4,5})", re.IGNORECASE)
 _NAMES: tuple[tuple[str, int], ...] = (
@@ -41,12 +44,27 @@ def _normalise(text: str) -> str:
     return re.sub(r"[\s/]+", "_", text.lower())
 
 
+def _is_grs80(text: str) -> bool:
+    """Match GRS80 by axis and flattening first, then by its usual spellings."""
+    match = _SPHEROID_RE.search(text)
+    if match is None:
+        return False
+    name = re.sub(r"[^a-z0-9]", "", match.group(1).lower())
+    try:
+        axis, inverse_flattening = float(match.group(2)), float(match.group(3))
+    except ValueError:
+        return False
+    if abs(axis - 6378137.0) > 0.001 or name.startswith("wgs"):
+        return False
+    return abs(inverse_flattening - 298.257222101) < 5e-7 or name in ("grs1980", "grs80")
+
+
 def identify_epsg(prj_text: str) -> int | None:
     """Return the EPSG code described by WKT1 text, or ``None`` if unknown."""
     text = prj_text.strip().lstrip("\ufeff")
     norm = _normalise(text)
     if norm.startswith("geogcs"):
-        if "wgs_1984" in norm or "wgs_84" in norm:
+        if "wgs_1984" in norm or "wgs_84" in norm or "wgs84" in norm:
             return 4326
         if "kgd2002" in norm or "korea_2000" in norm or "korea_geodetic_datum_2002" in norm:
             return 4737
@@ -54,7 +72,7 @@ def identify_epsg(prj_text: str) -> int | None:
 
     params = {_normalise(name): float(value) for name, value in _PARAM_RE.findall(text)}
     if params:
-        if "transverse_mercator" not in norm or "grs_1980" not in norm:
+        if "transverse_mercator" not in norm or not _is_grs80(text):
             return None
         if abs(params.get("latitude_of_origin", 0.0) - 38.0) > 1e-6:
             return None
