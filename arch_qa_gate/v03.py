@@ -23,8 +23,11 @@ from typing import Any, Mapping, Sequence
 from .hwpx_table import find_metric_mismatches, parse_hwpx
 from .privacy_audit import audit_privacy_texts, read_hwpx_metadata_text
 from .spatial_hash import SitePoint, near_duplicate_pairs
+from .hwpx_table import METRIC_REGISTRY_COLUMNS, count_compared, table_artifact_ids
+from .stratigraphy import cycle_members, find_edge_columns
 
 VERSION = "0.3.0"
+UNKNOWN_AUTHOR = "저자 미기재"
 
 SUPPORTED_KOREA_CRS_KEYWORDS = {
     "EPSG:5179": ["Korea_2000_Unified_CS", "GRS_1980", "5179"],
@@ -33,8 +36,9 @@ SUPPORTED_KOREA_CRS_KEYWORDS = {
 }
 LEGACY_BESSEL_KEYWORDS = ["Bessel", "5174", "Tokyo"]
 MEDIA_NAME_REGEX = re.compile(r"^[A-Z]{2,4}-\d{4}-\d{3,5}(?:-\d+)?_(DRAW|PHOTO)\.(pdf|jpg|png|tif)$")
+STANDARD_ID_REGEX = re.compile(r"^[A-Z]{2,4}-\d{4}-\d{3,5}(?:-\d+)?$")
 PII_PATTERNS = {
-    "PII_RRN": re.compile(r"\b\d{6}-[1-4]\d{6}\b"),
+    "PII_RRN": re.compile(r"\b\d{6}-[1-8]\d{6}\b"),
     "PII_PHONE": re.compile(r"\b01[016789]-\d{3,4}-\d{4}\b"),
     "PII_EMAIL": re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     "PII_LAND_OWNER_NAME": re.compile(r"(?:토지\s*소유자|소유자\s*성명)\s*[:：]\s*([가-힣]{2,4})"),
@@ -81,6 +85,41 @@ class QAReport:
 # ---------------------------------------------------------------------------
 # 1. GIS bundle validation with grid spatial hashing
 # ---------------------------------------------------------------------------
+def _positions(geometry: Mapping[str, Any]) -> list[Any]:
+    """Flatten every coordinate position of any GeoJSON geometry."""
+    if geometry.get("type") == "GeometryCollection":
+        return [p for g in geometry.get("geometries") or [] for p in _positions(g or {})]
+    found: list[Any] = []
+
+    def walk(value: Any) -> None:
+        if not isinstance(value, (list, tuple)):
+            return
+        if value and not isinstance(value[0], (list, tuple)):
+            found.append(value)
+            return
+        for item in value:
+            walk(item)
+
+    walk(geometry.get("coordinates"))
+    return found
+
+
+def _position_problem(position: Sequence[Any]) -> tuple[str, str] | None:
+    """Return ``(code, message)`` for a bad lon/lat position."""
+    if len(position) < 2:
+        return "GIS_OUT_OF_BOUNDS", f"좌표 값이 부족합니다: {list(position)}"
+    lon, lat = position[0], position[1]
+    try:
+        lon_f, lat_f = float(lon), float(lat)
+    except (TypeError, ValueError):
+        return "GIS_OUT_OF_BOUNDS", f"숫자가 아닌 좌표: ({lon}, {lat})"
+    if 33.0 <= lon_f <= 39.0 and 124.0 <= lat_f <= 132.0:
+        return "GIS_SWAPPED_LATLON", f"위도/경도 반전 좌표 감지: ({lon_f}, {lat_f})"
+    if not (33.0 <= lat_f <= 38.9 and 124.5 <= lon_f <= 131.9):
+        return "GIS_OUT_OF_BOUNDS", f"대한민국 영역 밖 좌표: (lon={lon_f}, lat={lat_f})"
+    return None
+
+
 def validate_gis_bundle(
     gis_dir: Path,
     sites_geojson: Path,
@@ -173,42 +212,20 @@ def validate_gis_bundle(
             props = feat.get("properties", {})
             site_id = str(props.get("site_id", f"SITE_{idx}"))
             site_name = str(props.get("name", ""))
-            geom = feat.get("geometry", {})
+            geom = feat.get("geometry") or {}
+            positions = _positions(geom)
+            if not positions:
+                issues.append(
+                    QAIssue("GIS", "WARNING", "GIS_EMPTY_GEOMETRY", "좌표가 없는 도형입니다.", site_id)
+                )
+                continue
+            problem = next((found for found in map(_position_problem, positions) if found), None)
+            if problem:
+                issues.append(QAIssue("GIS", "ERROR", problem[0], problem[1], site_id))
+                continue
             if geom.get("type") != "Point":
                 continue
-            coordinates = geom.get("coordinates", [None, None])
-            if len(coordinates) < 2:
-                continue
-            lon, lat = coordinates[0], coordinates[1]
-            try:
-                lon_f, lat_f = float(lon), float(lat)
-            except (TypeError, ValueError):
-                issues.append(
-                    QAIssue("GIS", "ERROR", "GIS_OUT_OF_BOUNDS", f"숫자가 아닌 좌표: ({lon}, {lat})", site_id)
-                )
-                continue
-            if 33.0 <= lon_f <= 39.0 and 124.0 <= lat_f <= 132.0:
-                issues.append(
-                    QAIssue(
-                        "GIS",
-                        "ERROR",
-                        "GIS_SWAPPED_LATLON",
-                        f"위도/경도 반전 좌표 감지: ({lon_f}, {lat_f})",
-                        site_id,
-                    )
-                )
-                continue
-            if not (33.0 <= lat_f <= 38.9 and 124.5 <= lon_f <= 131.9):
-                issues.append(
-                    QAIssue(
-                        "GIS",
-                        "ERROR",
-                        "GIS_OUT_OF_BOUNDS",
-                        f"대한민국 영역 밖 좌표: (lon={lon_f}, lat={lat_f})",
-                        site_id,
-                    )
-                )
-                continue
+            lon_f, lat_f = float(positions[0][0]), float(positions[0][1])
             points.append(SitePoint(site_id=site_id, name=site_name, lon=lon_f, lat=lat_f, index=idx))
 
         for pair in near_duplicate_pairs(points, radius_m=duplicate_radius_m):
@@ -314,6 +331,37 @@ def reconcile_artifacts_and_media(
     return issues, seen_ids, height_map
 
 
+def load_registry_metrics(registry_csv: Path) -> dict[str, dict[str, float]]:
+    """Read 기고/구경/저경 (cm) columns; 잔존고 is read by the reconciler."""
+    metrics: dict[str, dict[str, float]] = {}
+    if not registry_csv.exists():
+        return metrics
+    with registry_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            art_id = (row.get("유물번호") or "").strip()
+            for metric, column in METRIC_REGISTRY_COLUMNS.items():
+                raw = (row.get(column) or "").strip()
+                if not art_id or not raw or metric == "잔존고":
+                    continue
+                try:
+                    metrics.setdefault(metric, {})[art_id] = float(raw)
+                except ValueError:
+                    continue
+    return metrics
+
+
+def _is_cited(art_id: str, text: str) -> bool:
+    """Find a non-standard artifact number (``12``, ``가-3``) in body text."""
+    escaped = re.escape(art_id)
+    if art_id.isdigit():
+        pattern = (
+            rf"(?:유물\s*(?:번호)?|번호|No\.?)\s*[:：]?\s*0*{escaped}(?!\d)"
+            rf"|(?<!\d)0*{escaped}\s*번(?!\s*(?:지|째))"
+        )
+        return re.search(pattern, text) is not None
+    return re.search(rf"(?<![0-9A-Za-z가-힣-]){escaped}(?![0-9A-Za-z]|-\d)", text) is not None
+
+
 # ---------------------------------------------------------------------------
 # 3. HWPX text/PII and <hp:tbl> measurement cross-check
 # ---------------------------------------------------------------------------
@@ -323,11 +371,12 @@ def scan_hwpx_report(
     height_map: Mapping[str, float],
     *,
     pii_patterns: Mapping[str, re.Pattern[str]] | None = None,
+    extra_metrics: Mapping[str, Mapping[str, float]] | None = None,
 ) -> list[QAIssue]:
     issues: list[QAIssue] = []
     try:
         full_text, all_tables = parse_hwpx(hwpx_path)
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+    except (OSError, ValueError, SyntaxError, zipfile.BadZipFile) as exc:
         issues.append(
             QAIssue("HWPX_PII", "ERROR", "HWPX_UNREADABLE", f"HWPX를 읽을 수 없습니다: {exc}", hwpx_path.name)
         )
@@ -355,8 +404,9 @@ def scan_hwpx_report(
                 QAIssue("HWPX_PII", finding.severity, finding.code, finding.message, finding.target)
             )
 
+    compact_text = re.sub(r"\s+", "", full_text)
     for section in REQUIRED_SECTIONS:
-        if section not in full_text:
+        if section not in compact_text:
             issues.append(
                 QAIssue(
                     "HWPX_PII",
@@ -367,20 +417,37 @@ def scan_hwpx_report(
                 )
             )
 
-    for mismatch in find_metric_mismatches(all_tables, height_map, metric="잔존고"):
-        issues.append(
-            QAIssue(
-                "HWPX_TABLE",
-                "ERROR",
-                "TABLE_METRIC_MISMATCH",
-                f"HWPX 표 제원 불일치({mismatch.artifact_id}, 잔존고): "
-                f"대장 {mismatch.registry_value}cm vs 보고서 표 {mismatch.report_value}cm.",
-                mismatch.artifact_id,
+    for metric, values in {"잔존고": height_map, **(extra_metrics or {})}.items():
+        if not values:
+            continue
+        for mismatch in find_metric_mismatches(all_tables, values, metric=metric):
+            issues.append(
+                QAIssue(
+                    "HWPX_TABLE",
+                    "ERROR",
+                    "TABLE_METRIC_MISMATCH",
+                    f"HWPX 표 제원 불일치({mismatch.artifact_id}, {metric}): "
+                    f"대장 {mismatch.registry_value}cm vs 보고서 표 {mismatch.report_value}cm.",
+                    mismatch.artifact_id,
+                )
             )
-        )
+        if not count_compared(all_tables, values, metric=metric):
+            issues.append(
+                QAIssue(
+                    "HWPX_TABLE",
+                    "WARNING",
+                    "TABLE_METRIC_NOT_CHECKED",
+                    f"대장의 {metric} {len(values)}건을 보고서 표에서 찾지 못해 대조하지 못했습니다. "
+                    "표 머리글(유물번호, 제원)을 확인하세요.",
+                    hwpx_path.name,
+                )
+            )
 
     cited_ids = set(re.findall(r"\b[A-Z]{2,4}-\d{4}-\d{3,5}(?:-\d+)?\b", full_text))
+    cited_ids |= table_artifact_ids(all_tables)
     for art_id in sorted(registered_artifact_ids - cited_ids):
+        if not STANDARD_ID_REGEX.match(art_id) and _is_cited(art_id, full_text):
+            continue
         issues.append(
             QAIssue(
                 "RECONCILIATION",
@@ -399,17 +466,54 @@ def scan_hwpx_report(
 def validate_harris_matrix(strat_csv: Path | None) -> tuple[list[QAIssue], list[str]]:
     issues: list[QAIssue] = []
     if not strat_csv or not strat_csv.exists():
+        issues.append(
+            QAIssue(
+                "STRATIGRAPHY",
+                "WARNING",
+                "STRAT_FILE_MISSING",
+                "층위 관계 파일(stratigraphy.csv)이 없어 층위를 검사하지 못했습니다.",
+                "stratigraphy.csv",
+            )
+        )
         return issues, []
 
     nodes: set[str] = set()
+    edges: set[tuple[str, str]] = set()
     adj: dict[str, list[str]] = {}
     in_degree: dict[str, int] = {}
     with strat_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            upper = (row.get("상위유구") or "").strip()
-            lower = (row.get("하위유구") or "").strip()
-            if not upper or not lower:
+        reader = csv.DictReader(handle)
+        columns = find_edge_columns(reader.fieldnames)
+        if columns is None:
+            issues.append(
+                QAIssue(
+                    "STRATIGRAPHY",
+                    "ERROR",
+                    "STRAT_HEADER_UNKNOWN",
+                    "층위 관계 머리글을 알 수 없습니다. '상위유구, 하위유구' 열이 필요합니다.",
+                    strat_csv.name,
+                )
+            )
+            return issues, []
+        for line, row in enumerate(reader, start=2):
+            upper = (row.get(columns[0]) or "").strip()
+            lower = (row.get(columns[1]) or "").strip()
+            if not upper and not lower:
                 continue
+            if not upper or not lower:
+                issues.append(
+                    QAIssue(
+                        "STRATIGRAPHY",
+                        "WARNING",
+                        "STRAT_BLANK_FEATURE",
+                        f"{line}행에 상위 또는 하위 유구가 비어 있어 제외했습니다.",
+                        strat_csv.name,
+                    )
+                )
+                continue
+            if (upper, lower) in edges:
+                continue
+            edges.add((upper, lower))
             nodes.update([upper, lower])
             adj.setdefault(upper, []).append(lower)
             in_degree.setdefault(upper, 0)
@@ -427,7 +531,7 @@ def validate_harris_matrix(strat_csv: Path | None) -> tuple[list[QAIssue], list[
                 queue.sort()
 
     if len(order) < len(nodes):
-        cyclic = sorted(nodes - set(order))
+        cyclic = cycle_members(edges)
         issues.append(
             QAIssue(
                 "STRATIGRAPHY",
@@ -456,10 +560,10 @@ def build_reproducibility_outputs(
             manifest[path.relative_to(root_dir).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     citation_cff = (
         "cff-version: 1.2.0\n"
-        f'title: "{project_title}"\n'
+        f"title: {json.dumps(project_title, ensure_ascii=False)}\n"
         f'version: "{version}"\n'
         "authors:\n"
-        f'  - name: "{author_name}"\n'
+        f"  - name: {json.dumps(author_name, ensure_ascii=False)}\n"
         'message: "If you use this archaeological QA bundle or dataset, please cite it as below."\n'
     )
     return manifest, citation_cff
@@ -469,6 +573,7 @@ def run_arch_qa_gate(
     bundle_dir: Path,
     bundle_name: str = "Submission",
     compute_hashes: bool = True,
+    author: str | None = None,
 ) -> QAReport:
     t0 = time.perf_counter()
     issues: list[QAIssue] = []
@@ -478,12 +583,23 @@ def run_arch_qa_gate(
         bundle_dir / "media",
     )
     issues.extend(registry_issues)
-    issues.extend(scan_hwpx_report(bundle_dir / "report.hwpx", artifact_ids, height_map))
+    issues.extend(
+        scan_hwpx_report(
+            bundle_dir / "report.hwpx",
+            artifact_ids,
+            height_map,
+            extra_metrics=load_registry_metrics(bundle_dir / "artifact_registry.csv"),
+        )
+    )
     strat_issues, strat_order = validate_harris_matrix(bundle_dir / "stratigraphy.csv")
     issues.extend(strat_issues)
 
     if compute_hashes:
-        manifest, cff = build_reproducibility_outputs(bundle_dir, f"Arch-QA Bundle: {bundle_name}", "Minho")
+        manifest, cff = build_reproducibility_outputs(
+            bundle_dir,
+            f"Arch-QA Bundle: {bundle_name}",
+            author or UNKNOWN_AUTHOR,
+        )
     else:
         manifest, cff = {}, ""
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -738,8 +854,9 @@ def build_payload_for_bundle(
     bundle_name: str | None = None,
     *,
     benchmark: Mapping[str, Any] | None = None,
+    author: str | None = None,
 ) -> dict[str, Any]:
-    report = run_arch_qa_gate(bundle_dir, bundle_name or bundle_dir.name)
+    report = run_arch_qa_gate(bundle_dir, bundle_name or bundle_dir.name, author=author)
     payload: dict[str, Any] = {
         "version": VERSION,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -837,6 +954,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true", help="정상·결함 데모 리포트 생성")
     parser.add_argument("--bundle", type=str, help="검수할 납품물 폴더 경로")
     parser.add_argument("--name", type=str, help="--bundle 검수 시 표시할 이름")
+    parser.add_argument("--author", type=str, help="CITATION.cff에 적을 납품물 저자·기관")
     parser.add_argument("--json", action="store_true", help="대시보드 호환 JSON 출력")
     parser.add_argument("--out", type=str, help="리포트 저장 경로")
     parser.add_argument("--artifacts", type=int, default=5000, help="벤치마크 유물 수")
@@ -852,7 +970,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0 if result["under_1s"] and result["passed"] else 1
 
     if args.bundle:
-        payload = build_payload_for_bundle(Path(args.bundle), args.name)
+        payload = build_payload_for_bundle(Path(args.bundle), args.name, author=args.author)
         _write_or_print(payload, args.out)
         passed = all(report["passed"] for report in payload["reports"])
         return 0 if passed else 1

@@ -14,13 +14,14 @@ DEFAULT_PLACEHOLDERS: tuple[tuple[str, str], ...] = (
     (r"OOO+", "OOO"),
     (r"○{2,}", "○"),
     (r"TODO", "TODO"),
-    (r"미정", "미정"),
+    (r"미정(?!비|리|형|착|제|련|돈)", "미정"),
     (r"작성\s*예정", "작성 예정"),
     (r"ㅇㅇㅇ", "ㅇㅇㅇ"),
-    (r"XX+", "XX"),
+    (r"(?<![IVXLC])XX+(?![IVXLC])", "XX"),
 )
 _SOFT_PLACEHOLDER = "000"
 _TAG_RE = re.compile(r"<[^>]+>")
+_BREAK_RE = re.compile(r"</(?:\w+:)?p>|<(?:\w+:)?lineBreak\s*/?>")
 _SPACE_RE = re.compile(r"[ \t\u00a0]+")
 
 
@@ -44,7 +45,7 @@ def extract_text(path: str | Path) -> str:
             raise ValueError(f"no Contents/section*.xml in {target.name}")
         for name in names:
             xml = archive.read(name).decode("utf-8", errors="replace")
-            text = _TAG_RE.sub(" ", xml)
+            text = _TAG_RE.sub(" ", _BREAK_RE.sub("\n", xml))
             text = html.unescape(text)
             chunks.append(text)
     return "\n".join(chunks)
@@ -56,6 +57,12 @@ def _normalize(text: str) -> str:
 
 def _figure_numbers(text: str, kind: str) -> list[int]:
     return [int(value) for value in re.findall(rf"{kind}\s*(\d+)", text)]
+
+
+def _caption_numbers(text: str, kind: str) -> list[int]:
+    """Numbers of caption lines only (``도면 1. ...``), not in-text citations."""
+    pattern = rf"^[ \t]*[\[<〈【(]?\s*{kind}\s*(\d+)\s*[.．:：\]>〉】)]"
+    return [int(value) for value in re.findall(pattern, text, flags=re.MULTILINE)]
 
 
 def scan_text(
@@ -104,7 +111,8 @@ def scan_text(
             )
 
     for kind in figure_kinds:
-        numbers = _figure_numbers(normalized, kind)
+        captions = _caption_numbers(normalized, kind)
+        numbers = captions or _figure_numbers(normalized, kind)
         if not numbers:
             continue
         if numbers[0] != 1:

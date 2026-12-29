@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 from .models import CheckResult, Severity
+from .stratigraphy import cycle_members, is_header_row
 
 
 def load_matrix(path: str | Path) -> tuple[list[str], list[tuple[str, str]]]:
@@ -32,7 +33,7 @@ def load_matrix(path: str | Path) -> tuple[list[str], list[tuple[str, str]]]:
             if len(row) < 2:
                 raise ValueError(f"edge row needs two columns: {row!r}")
             upper, lower = row[0].strip(), row[1].strip()
-            if upper.lower() in {"upper", "상위", "상부"}:
+            if is_header_row(upper, lower):
                 continue
             edges.append((upper, lower))
             for node in (upper, lower):
@@ -113,7 +114,7 @@ def validate_matrix(
                 queue.append(child)
 
     if len(order) != len(nodes):
-        remaining = sorted(node for node in nodes if indegree[node] > 0)
+        remaining = cycle_members(seen_edges)
         result.add(
             "HARRIS_CYCLE",
             Severity.FATAL,

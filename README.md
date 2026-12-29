@@ -20,15 +20,17 @@ JSON, Markdown/HTML, and a dashboard-compatible JSON payload.
   measurement values, media file-naming rule violations, missing media files, and orphan
   media files.
 - **HWPX reports**: unmasked personal data — resident registration number, mobile phone
-  number, personal e-mail, land-owner name, lot-number address, and PII or real names that
+  number, personal e-mail, land-owner name and address, lot-number address, and PII or real names that
   remain only in HWPX metadata/preview/ZIP comments (`PRIVACY_MASK_REQUIRED` gate) —
   required sections (`조사개요`, `유구`, `유물`), `<hp:tbl>` table measurement cross-check
-  against the registry (`TABLE_METRIC_MISMATCH`, `잔존고` in cm, 0.05 cm tolerance), and
+  against the registry (`TABLE_METRIC_MISMATCH`, `잔존고`/`기고`/`구경`/`저경`, mm or cm, 0.05 cm tolerance), and
   artifacts registered but not cited in the report body.
 - **Stratigraphy (Harris Matrix)**: cycle detection (`STRAT_CYCLE_CONFLICT`) and a
   topologically sorted stratigraphic order.
 - **Reproducibility**: a SHA-256 manifest of every file in the bundle and a `CITATION.cff`
   entry included in the report payload.
+- **Not checked is reported**: a missing stratigraphy file, an unknown stratigraphy header, or
+  registry measurements that no report table covers are reported instead of passing silently.
 - **Output**: JSON compatible with the offline dashboard `arch_ops_dashboard_v0.3.html`
   (not served by this repository; a reference copy used for compatibility tests is in
   `tests/fixtures/`).
@@ -71,7 +73,7 @@ arch-qa-gate demo [--out DIR]
 
 ```bash
 python -m arch_qa_gate.v03 --bundle path/to/bundle --json --out arch_qa_report_v0.3.json
-python arch_qa_gate_v0.3.py --bundle path/to/bundle --json --out arch_qa_report_v0.3.json
+python arch_qa_gate_v0.3.py --bundle path/to/bundle --author "기관명" --json --out arch_qa_report_v0.3.json
 
 python -m arch_qa_gate.v03 --demo --out arch_qa_report_v0.3.json
 python arch_qa_gate_v0.3.py --benchmark   # 5,000 artifacts / 1,000 sites, < 1000 ms gate
@@ -88,7 +90,7 @@ Expected bundle layout:
 ```text
 <bundle>/
   gis/                   Shapefiles (.shp/.shx/.dbf/.prj/.cpg) and sites.geojson
-  artifact_registry.csv  Artifact registry (e.g. 유물번호, 잔존고_cm columns)
+  artifact_registry.csv  Artifact registry (유물번호, 잔존고_cm; optional 기고_cm, 구경_cm, 저경_cm)
   media/                 Drawing and photo files referenced by the registry
   report.hwpx            HWPX excavation report
   stratigraphy.csv       Harris Matrix edges (상위유구, 하위유구)
@@ -171,7 +173,7 @@ Arch-QA Gate는 매장유산 발굴조사 납품물(보고서 HWPX, 유물대장
   미디어 파일
 - **HWPX 보고서**: 미마스킹 개인정보(주민등록번호·휴대전화번호·개인 이메일·토지소유자
   성명·지번 주소·메타데이터 잔존 실명), 필수 목차(`조사개요`, `유구`, `유물`),
-  `<hp:tbl>` 표의 잔존고(cm)와 유물대장 교차 검증(`TABLE_METRIC_MISMATCH`), 본문 미인용
+  `<hp:tbl>` 표의 잔존고·기고·구경·저경(mm/cm)과 유물대장 교차 검증(`TABLE_METRIC_MISMATCH`), 본문 미인용
   유물
 - **층위(Harris Matrix)**: 순환 모순(`STRAT_CYCLE_CONFLICT`) 탐지 및 위상 정렬 순서 제공
 - **재현성**: 묶음 내 모든 파일의 SHA-256 매니페스트와 `CITATION.cff` 생성

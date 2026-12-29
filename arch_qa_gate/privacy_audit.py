@@ -23,11 +23,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping
 
-PII_RRN_RE = re.compile(r"\b\d{6}-[1-4]\d{6}\b")
+# 1-4: Korean nationals, 5-8: registered foreign residents.
+PII_RRN_RE = re.compile(r"\b\d{6}-[1-8]\d{6}\b")
 PII_PHONE_RE = re.compile(r"\b01[016789]-\d{3,4}-\d{4}\b")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 OWNER_LABEL_RE = re.compile(r"(?:토지\s*소유자|소유자\s*성명|소유자)\s*[:：]\s*([가-힣]{2,4})")
-LOT_LABEL_RE = re.compile(r"(?:지번\s*주소|지번|소재지)\s*[:：]\s*([^\n,;]{2,40})")
+# A site's own 소재지 is required report content, so it is not matched here.
+LOT_LABEL_RE = re.compile(r"(?:지번\s*주소|지번)\s*[:：]\s*([^\n,;]{2,40})")
+OWNER_ADDRESS_RE = re.compile(
+    r"(?:토지\s*)?소유(?:자|주)\s*(?:의\s*)?(?:주소|소재지|거주지)\s*[:：]\s*([^\n,;]{2,40})"
+)
 LOT_NUMBER_RE = re.compile(r"\d+(?:-\d+)?")
 WORKER_LABEL_RE = re.compile(r"(?:조사원|작성자|담당자|연구원|조사자)\s*(?:성명)?\s*[:：]\s*([가-힣]{2,4})")
 METADATA_NAME_RE = re.compile(
@@ -43,6 +48,7 @@ PII_LABELS: dict[str, str] = {
     "PII_LAND_LOT_ADDRESS": "지번 주소",
     "PII_METADATA_LEAK": "HWPX 메타데이터 내 개인정보",
     "PII_WORKER_NAME": "조사원 성명",
+    "PII_LAND_OWNER_REVIEW": "역사 인물과 이름이 같은 토지소유자, 동명이인 확인",
 }
 
 GRADE_A_CODES = frozenset(
@@ -55,7 +61,7 @@ GRADE_A_CODES = frozenset(
         "PII_METADATA_LEAK",
     }
 )
-GRADE_B_CODES = frozenset({"PII_WORKER_NAME"})
+GRADE_B_CODES = frozenset({"PII_WORKER_NAME", "PII_LAND_OWNER_REVIEW"})
 
 # Historical figures and generic status words are not living data subjects.
 HISTORICAL_EXCEPTIONS = frozenset(
@@ -94,6 +100,8 @@ HISTORICAL_EXCEPTIONS = frozenset(
         "불명",
     }
 )
+# Exempt words that can never be a living person's name.
+STATUS_WORDS = frozenset({"국유", "공유", "민유", "사유", "미상", "불명"})
 
 FREE_MAIL_DOMAINS = frozenset(
     {
@@ -219,9 +227,12 @@ def find_pii_counts(
     owner_hits = [name for name in OWNER_LABEL_RE.findall(text) if name not in exempt]
     if owner_hits:
         counts["PII_LAND_OWNER_NAME"] = len(owner_hits)
+    namesakes = [name for name in OWNER_LABEL_RE.findall(text) if name in exempt - STATUS_WORDS]
+    if namesakes:
+        counts["PII_LAND_OWNER_REVIEW"] = len(namesakes)
 
     lot_hits = 0
-    for value in LOT_LABEL_RE.findall(text):
+    for value in LOT_LABEL_RE.findall(text) + OWNER_ADDRESS_RE.findall(text):
         if _is_masked(value):
             continue
         if LOT_NUMBER_RE.search(value):
