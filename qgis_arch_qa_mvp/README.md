@@ -16,9 +16,13 @@
 - **층위(Harris Matrix)**: 순환 모순(`STRAT_CYCLE_CONFLICT`) 탐지 및 위상 정렬 순서 제공.
 - **재현성**: 묶음 내 모든 파일의 SHA-256 매니페스트와 `CITATION.cff` 생성.
 
+## 검증 범위
+
+- 시험은 합성 예제로만 했습니다. **실제 발굴보고서 HWPX 제원표로는 아직 검증하지 않음**.
+
 ## 설치 및 사용
 
-1. QGIS에서 `플러그인 > 플러그인 관리 및 설치 > ZIP에서 설치`로 `qgis_arch_qa_mvp-0.3.1.zip`을 설치합니다.
+1. QGIS에서 `플러그인 > 플러그인 관리 및 설치 > ZIP에서 설치`로 `qgis_arch_qa_mvp-0.3.2.zip`을 설치합니다.
 2. 메뉴 `플러그인 > Arch-QA Gate Korea > 매장유산 납품물 검수 실행`을 클릭하고 검수할 납품물 폴더를 선택합니다.
 3. 판정(PASS/FAIL)과 ERROR·WARNING 요약이 표시됩니다. 상세 JSON은 CLI로 생성할 수 있습니다.
 

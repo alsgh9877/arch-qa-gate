@@ -124,14 +124,14 @@ Expected bundle layout:
   stratigraphy.csv       Harris Matrix edges (상위유구, 하위유구)
 ```
 
-## QGIS plugin (`qgis_arch_qa_mvp` 0.3.1)
+## QGIS plugin (`qgis_arch_qa_mvp` 0.3.2)
 
 The plugin targets QGIS 3.28–3.99 and calls the core only across a CLI + JSON boundary (the
 core does not import QGIS, and the plugin does not import the core directly). It checks a
 selected deliverable folder and shows the PASS/FAIL result with ERROR and WARNING counts.
 
-1. Download `qgis_arch_qa_mvp-0.3.1.zip` from the
-   [v0.3.1 release](https://github.com/alsgh9877/arch-qa-gate/releases/tag/v0.3.1) and
+1. Download `qgis_arch_qa_mvp-0.3.2.zip` from the
+   [v0.3.2 release](https://github.com/alsgh9877/arch-qa-gate/releases/tag/v0.3.2) and
    install it in QGIS via *Plugins ▸ Manage and Install Plugins ▸ Install from ZIP*.
 2. Run *Plugins ▸ Arch-QA Gate Korea ▸ 매장유산 납품물 검수 실행* and choose the bundle
    folder.
@@ -148,7 +148,7 @@ packages or internet connection are required. See `qgis_arch_qa_mvp/README.md` a
 ```text
 arch_qa_gate/            Core engine (standard library only)
 arch_qa_gate_v0.3.py     v0.3 command-line wrapper
-qgis_arch_qa_mvp/        QGIS plugin 0.3.1 (GPL-3.0-or-later)
+qgis_arch_qa_mvp/        QGIS plugin 0.3.2 (GPL-3.0-or-later)
 qgis_plugin_mvp/         Earlier QGIS plugin scaffold (0.1.0)
 tests/                   pytest suite and dashboard compatibility fixtures
 tools/                   QGIS ZIP builder, icon builder, localization verification
@@ -174,6 +174,10 @@ publishes a GitHub Release.
 
 ## Releases
 
+- **v0.3.2** (2026-12-29) — Fixes false errors on valid southern and island coordinates
+  (EPSG:5185–5188, and EPSG:5179 up to Dokdo), compares more HWPX measurements, and no longer
+  counts in-text figure citations as duplicates. 실제 발굴보고서 HWPX 제원표로는 아직 검증하지 않음 (not yet verified on
+  measurement tables of real excavation reports).
 - **v0.3.1** (2026-12-21) — QGIS plugin 0.3.1: Korean UI error messages and PyQt6 dialog
   compatibility. Core engine unchanged from 0.3.0.
 - **v0.3.0** (2026-12-19) — HWPX `<hp:tbl>` measurement cross-check
@@ -204,10 +208,12 @@ Arch-QA Gate는 매장유산 발굴조사 납품물(보고서 HWPX, 유물대장
   `<hp:tbl>` 표의 잔존고·기고·구경·저경(mm/cm)과 유물대장 교차 검증(`TABLE_METRIC_MISMATCH`), 본문 미인용
   유물
 - **좌표 한계**: 5185~5188에서 X·Y를 바꾼 위치도 육지이면(예: 순천, 제주) 뒤바뀜을 알 수 없어 통과합니다.
+  5186으로 적은 서해 먼 섬과 울릉도·독도는 오류 대신 원점 확인 경고로 알립니다.
+- **검증 한계**: 실제 발굴보고서 HWPX 제원표로는 아직 검증하지 않음.
 - **층위(Harris Matrix)**: 순환 모순(`STRAT_CYCLE_CONFLICT`) 탐지 및 위상 정렬 순서 제공
 - **재현성**: 묶음 내 모든 파일의 SHA-256 매니페스트와 `CITATION.cff` 생성
 - **결과물**: 망분리 대시보드(`arch_ops_dashboard_v0.3.html`)에서 읽는 JSON 리포트.
-  QGIS 플러그인(`qgis_arch_qa_mvp` 0.3.1)은 CLI + JSON 경계로 코어를 호출합니다.
+  QGIS 플러그인(`qgis_arch_qa_mvp` 0.3.2)은 CLI + JSON 경계로 코어를 호출합니다.
 
 ## 이 프로젝트에서 사람이 한 일 / AI가 한 일
 
