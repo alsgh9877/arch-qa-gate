@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-SUPPORTED_EPSG: tuple[int, ...] = (5179, 5186, 4326)
+SUPPORTED_EPSG: tuple[int, ...] = (5179, 5185, 5186, 5187, 5188, 4326)
 
 
 def run_validation(

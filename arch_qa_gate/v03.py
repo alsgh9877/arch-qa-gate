@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from .crs import SUPPORTED_PRJ_EPSG, identify_epsg
 from .hwpx_table import find_metric_mismatches, parse_hwpx
 from .privacy_audit import audit_privacy_texts, read_hwpx_metadata_text
 from .spatial_hash import SitePoint, near_duplicate_pairs
@@ -29,11 +30,6 @@ from .stratigraphy import cycle_members, find_edge_columns
 VERSION = "0.3.0"
 UNKNOWN_AUTHOR = "저자 미기재"
 
-SUPPORTED_KOREA_CRS_KEYWORDS = {
-    "EPSG:5179": ["Korea_2000_Unified_CS", "GRS_1980", "5179"],
-    "EPSG:5186": ["Korea_2000_Korea_Central_Belt_2010", "5186"],
-    "EPSG:4326": ["WGS_1984", "WGS 84", "4326"],
-}
 LEGACY_BESSEL_KEYWORDS = ["Bessel", "5174", "Tokyo"]
 MEDIA_NAME_REGEX = re.compile(r"^[A-Z]{2,4}-\d{4}-\d{3,5}(?:-\d+)?_(DRAW|PHOTO)\.(pdf|jpg|png|tif)$")
 STANDARD_ID_REGEX = re.compile(r"^[A-Z]{2,4}-\d{4}-\d{3,5}(?:-\d+)?$")
@@ -141,20 +137,33 @@ def validate_gis_bundle(
                         "GIS",
                         "WARNING",
                         "GIS_LEGACY_BESSEL",
-                        "구측지계(Bessel/EPSG:5174) 감지 — GRS80(EPSG:5179/5186) 변환 권장.",
+                        "구측지계(Bessel/EPSG:5174) 감지 — GRS80(EPSG:5179/5185~5188) 변환 권장.",
                         prj.name,
                     )
                 )
-            elif not any(any(k in prj_text for k in kws) for kws in SUPPORTED_KOREA_CRS_KEYWORDS.values()):
-                issues.append(
-                    QAIssue(
-                        "GIS",
-                        "ERROR",
-                        "GIS_UNKNOWN_CRS",
-                        "한국 표준 좌표계(EPSG:5179/5186/4326)와 일치하지 않는 PRJ입니다.",
-                        prj.name,
+            else:
+                prj_epsg = identify_epsg(prj_text)
+                if prj_epsg in (4737, 5180, 5181, 5182, 5183, 5184):
+                    issues.append(
+                        QAIssue(
+                            "GIS",
+                            "WARNING",
+                            "GIS_NONTARGET_CRS",
+                            f"EPSG:{prj_epsg} 감지 — 한국 측지계이지만 납품 권장 목록"
+                            "(EPSG:5179/5185~5188/4326) 밖입니다. 과업지시서를 확인하세요.",
+                            prj.name,
+                        )
                     )
-                )
+                elif prj_epsg not in SUPPORTED_PRJ_EPSG:
+                    issues.append(
+                        QAIssue(
+                            "GIS",
+                            "ERROR",
+                            "GIS_UNKNOWN_CRS",
+                            "지원하는 좌표계(EPSG:5179/5185/5186/5187/5188/4326)와 일치하지 않는 PRJ입니다.",
+                            prj.name,
+                        )
+                    )
 
         if not cpg.exists():
             issues.append(

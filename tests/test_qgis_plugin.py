@@ -23,7 +23,7 @@ def test_class_factory_returns_plugin() -> None:
 
 
 def test_supported_epsg() -> None:
-    assert SUPPORTED_EPSG == (5179, 5186, 4326)
+    assert SUPPORTED_EPSG == (5179, 5185, 5186, 5187, 5188, 4326)
 
 
 def test_bridge_validates_5179_points() -> None:

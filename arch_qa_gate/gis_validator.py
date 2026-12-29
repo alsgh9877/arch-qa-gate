@@ -1,11 +1,11 @@
 """Coordinate-system validation and spatial proximity helpers.
 
-Supported EPSG codes are limited to the two systems used by Korean heritage
-GIS deliverables plus WGS84 for exchange files:
+Supported EPSG codes are the Korea 2000 systems used by Korean heritage GIS
+deliverables plus WGS84 for exchange files:
 
 * ``4326``  WGS84 geographic (lon/lat)
 * ``5179``  Korea 2000 / Unified CS (easting/northing)
-* ``5186``  Korea 2000 / Central Belt (easting/northing)
+* ``5185``-``5188``  Korea 2000 / West, Central, East, East Sea Belt 2010
 """
 from __future__ import annotations
 
@@ -23,10 +23,18 @@ EARTH_RADIUS_M = 6371008.8
 # Conservative envelopes for the Korean peninsula. They are intentionally
 # wide enough to include Jeju and the northern border area, and narrow
 # enough to catch swapped axes or a mismatched datum.
+# The four 2010 belts share false easting/northing, so plane coordinates alone
+# cannot tell them apart; ``detect_epsg`` reports the Central Belt for all four.
+# Southern sites have small northings (Gimhae ~294 km, Jeju ~101 km). There a
+# swapped pair can also be a valid location, so axis swaps are not detectable.
+_BELT_BOUNDS = {"x": (50_000.0, 450_000.0), "y": (40_000.0, 800_000.0)}
 EPSG_BOUNDS: dict[int, dict[str, tuple[float, float]]] = {
     4326: {"x": (124.0, 132.5), "y": (33.0, 39.5)},
     5179: {"x": (700_000.0, 1_300_000.0), "y": (1_300_000.0, 2_300_000.0)},
-    5186: {"x": (80_000.0, 400_000.0), "y": (300_000.0, 800_000.0)},
+    5186: _BELT_BOUNDS,
+    5185: _BELT_BOUNDS,
+    5187: _BELT_BOUNDS,
+    5188: _BELT_BOUNDS,
 }
 SUPPORTED_EPSG: tuple[int, ...] = tuple(EPSG_BOUNDS)
 

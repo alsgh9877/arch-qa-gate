@@ -1,5 +1,12 @@
 # Arch-QA Gate
 
+**발굴조사 납품물을 제출하기 전에 실수를 찾아 주는 오프라인 검수 도구입니다.**
+좌표계 오류, 유물대장과 보고서 표의 수치 불일치, 가리지 않은 개인정보, 층위 순환 모순을 찾습니다.
+원본은 읽기만 하고 외부로 보내지 않습니다. 자세한 설명은 [한국어 안내](#한국어-안내)에 있습니다.
+
+> **만든 방식과 한계**: 문제 정의와 기획은 저자가, 코드 구현의 대부분은 AI가 맡았습니다.
+> 합성 자료로만 시험했으며, 실제 발굴기관의 납품 자료로는 아직 검증하지 않았습니다.
+
 Read-only pre-delivery quality gate for Korean archaeological excavation deliverables
 (매장유산 발굴조사 납품물 사전 검수). `arch_qa_gate` is a dependency-free Python core
 (Python standard library only, Python 3.10+) that inspects an excavation deliverable bundle
@@ -13,7 +20,7 @@ JSON, Markdown/HTML, and a dashboard-compatible JSON payload.
 ## What it checks (v0.3)
 
 - **GIS**: missing `.prj`, legacy Bessel CRS (`EPSG:5174`) warning, non-Korean-standard CRS
-  (supported: `EPSG:5179`, `EPSG:5186`, `EPSG:4326`), missing `.cpg`, declared UTF-8 `.cpg`
+  (supported: `EPSG:5179`, `EPSG:5185`–`5188`, `EPSG:4326`), missing `.cpg`, declared UTF-8 `.cpg`
   with non-UTF-8 `.dbf` bytes (CP949/EUC-KR mismatch), swapped latitude/longitude,
   out-of-bounds coordinates, and near-duplicate sites via grid spatial hashing.
 - **Artifact registry and media**: duplicate or empty artifact IDs, sequence gaps, invalid
@@ -167,7 +174,7 @@ Arch-QA Gate는 매장유산 발굴조사 납품물(보고서 HWPX, 유물대장
 `arch_qa_gate`는 Python 표준 라이브러리만 사용하므로 망분리 관공서 PC에서도 동작합니다.
 
 - **GIS**: 구측지계(Bessel/EPSG:5174) 경고, `.prj`/`.cpg` 누락, 한국 표준 좌표계
-  (EPSG:5179/5186/4326) 불일치, CP949/UTF-8 인코딩 불일치, 위·경도 반전, 범위 이탈,
+  (EPSG:5179/5185~5188/4326) 불일치, CP949/UTF-8 인코딩 불일치, 위·경도 반전, 범위 이탈,
   근접 중복 유적
 - **유물대장·미디어**: 유물번호 중복·누락·결번, 제원값 오류, 파일명 규칙 위반, 누락·고아
   미디어 파일
