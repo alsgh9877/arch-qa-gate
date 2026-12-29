@@ -32,12 +32,19 @@ EARTH_RADIUS_M = 6371008.8
 _BELT_BOUNDS = {"x": (50_000.0, 450_000.0), "y": (40_000.0, 800_000.0)}
 EPSG_BOUNDS: dict[int, dict[str, tuple[float, float]]] = {
     4326: {"x": (124.0, 132.5), "y": (33.0, 39.5)},
-    5179: {"x": (700_000.0, 1_300_000.0), "y": (1_300_000.0, 2_300_000.0)},
+    # Eastern limit covers Ulleungdo (~1,300,572) and Dokdo (~1,387,701).
+    5179: {"x": (700_000.0, 1_400_000.0), "y": (1_300_000.0, 2_300_000.0)},
     5186: _BELT_BOUNDS,
     5185: _BELT_BOUNDS,
     5187: _BELT_BOUNDS,
     5188: _BELT_BOUNDS,
 }
+# Remote islands written in the Central Belt (EPSG:5186) fall outside its envelope.
+# Only these two sea areas are downgraded to a warning; the belt envelope stays as is.
+_CENTRAL_BELT_ISLAND_AREAS: tuple[dict[str, tuple[float, float]], ...] = (
+    {"x": (-50_000.0, 50_000.0), "y": (100_000.0, 620_000.0)},  # Yellow Sea islands
+    {"x": (500_000.0, 660_000.0), "y": (500_000.0, 580_000.0)},  # Ulleungdo and Dokdo
+)
 SUPPORTED_EPSG: tuple[int, ...] = tuple(EPSG_BOUNDS)
 
 _X_KEYS = ("x", "lon", "longitude", "경도", "동향")
@@ -104,6 +111,13 @@ def detect_epsg(x: float, y: float) -> int | None:
         if bounds["x"][0] <= x <= bounds["x"][1] and bounds["y"][0] <= y <= bounds["y"][1]:
             return epsg
     return None
+
+
+def _is_central_belt_island(point: Point) -> bool:
+    return point.epsg == 5186 and any(
+        area["x"][0] <= point.x <= area["x"][1] and area["y"][0] <= point.y <= area["y"][1]
+        for area in _CENTRAL_BELT_ISLAND_AREAS
+    )
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -193,6 +207,18 @@ def validate_points(
             and bounds["y"][0] <= point.y <= bounds["y"][1]
         )
         land_swap = looks_swapped(point.x, point.y, point.epsg)
+        if not inside and not land_swap and _is_central_belt_island(point):
+            result.add(
+                "GIS_OUT_OF_BOUNDS",
+                Severity.WARN,
+                "중부원점에서 먼 섬이므로 원점(서해 5185, 울릉도·독도 5188)이나 "
+                "전국 자료용 5179가 맞는지 확인하세요.",
+                location,
+                x=point.x,
+                y=point.y,
+                epsg=point.epsg,
+            )
+            continue
         if not inside or land_swap:
             swapped = land_swap or (
                 bounds["x"][0] <= point.y <= bounds["x"][1]

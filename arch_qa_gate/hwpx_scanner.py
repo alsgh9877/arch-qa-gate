@@ -126,7 +126,8 @@ def scan_text(
             )
         seen: set[int] = set()
         for number in numbers:
-            if number in seen:
+            # Without caption lines the numbers include in-text citations, so repeats are normal.
+            if captions and number in seen:
                 result.add(
                     "DOC_FIGURE_DUPLICATE",
                     Severity.WARN,

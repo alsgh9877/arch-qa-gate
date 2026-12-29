@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import zipfile
 
+import pytest
+
 from arch_qa_gate import hwpx_scanner as scanner
 
 
@@ -62,9 +64,28 @@ def test_figure_gap_is_reported() -> None:
 
 
 def test_figure_duplicate_is_reported() -> None:
-    text = "유구 1기, 출토유물 1점, 도면 1, 도면 1, 도판 1"
+    text = "유구 1기, 출토유물 1점, 도판 1\n도면 1. 전경\n도면 1. 토기"
     result = scanner.scan_text(text)
     assert "DOC_FIGURE_DUPLICATE" in codes(result)
+
+
+def test_citation_is_not_a_duplicate_when_captions_are_not_recognised() -> None:
+    text = "유구 1기, 출토유물 1점, 도판 1\n도면 1 전경\n도면 2 주거지\n본문(도면 1 참조)"
+    assert "DOC_FIGURE_DUPLICATE" not in codes(scanner.scan_text(text))
+
+
+def test_gap_is_still_reported_when_captions_are_not_recognised() -> None:
+    text = "유구 1기, 출토유물 1점, 도판 1\n도면 1 전경\n도면 3 주거지\n본문(도면 1 참조)"
+    result = scanner.scan_text(text)
+    assert "DOC_FIGURE_GAP" in codes(result)
+    assert "DOC_FIGURE_DUPLICATE" not in codes(result)
+
+
+@pytest.mark.parametrize("caption", ["<도면 1> 전경", "[도면 1] 전경", "도면 1. 전경", "도면 1: 전경"])
+def test_known_caption_styles_ignore_citations_and_keep_duplicates(caption: str) -> None:
+    base = f"유구 1기, 출토유물 1점, 도판 1\n{caption}\n본문(도면 1 참조)"
+    assert "DOC_FIGURE_DUPLICATE" not in codes(scanner.scan_text(base))
+    assert "DOC_FIGURE_DUPLICATE" in codes(scanner.scan_text(f"{base}\n{caption}"))
 
 
 def test_figure_start_is_reported() -> None:

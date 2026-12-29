@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from arch_qa_gate import crs, gis_validator as gis, v03
+from arch_qa_gate.models import Severity
 
 TM = (
     'PROJCS["{name}",GEOGCS["{geo}",DATUM["D",SPHEROID["{sph}",6378137.0,298.257]],'
@@ -119,3 +120,80 @@ def test_swapped_pair_inside_envelope_is_detected_by_land(name: str, epsg: int, 
 def test_pair_on_land_both_ways_is_accepted() -> None:
     """Known limit: swapped Suncheon is also a land position, so it is not flagged."""
     assert not gis.validate_points([gis.Point("Suncheon", 261_656.0, 244_485.0, 5186)]).findings
+
+
+# --- 5179: Ulleungdo and Dokdo ---
+
+
+@pytest.mark.parametrize(
+    ("name", "x", "y"),
+    [("Ulleung", 1_300_572.0, 1_949_959.0), ("Dokdo", 1_387_701.0, 1_924_639.0)],
+)
+def test_east_sea_islands_pass_in_5179(name: str, x: float, y: float) -> None:
+    assert not gis.validate_points([gis.Point(name, x, y, 5179)]).findings
+    swapped = gis.validate_points([gis.Point(name, y, x, 5179)])
+    assert [f.code for f in swapped.findings] == ["GIS_AXIS_SWAPPED"]
+    assert not swapped.passed
+
+
+def test_5179_east_limit_is_1_400_000() -> None:
+    assert gis.validate_points([gis.Point("edge", 1_400_000.0, 1_924_639.0, 5179)]).passed
+    result = gis.validate_points([gis.Point("over", 1_400_001.0, 1_924_639.0, 5179)])
+    assert [f.code for f in result.findings] == ["GIS_OUT_OF_BOUNDS"]
+    assert not result.passed
+
+
+@pytest.mark.parametrize(
+    ("name", "x", "y"),
+    [("Seoul", 953_412.5, 1_952_318.2), ("Jeju", 912_000.0, 1_500_000.0)],
+)
+def test_swapped_mainland_and_jeju_are_still_detected_in_5179(name: str, x: float, y: float) -> None:
+    assert gis.validate_points([gis.Point(name, x, y, 5179)]).passed
+    result = gis.validate_points([gis.Point(name, y, x, 5179)])
+    assert [f.code for f in result.findings] == ["GIS_AXIS_SWAPPED"]
+
+
+# --- 5186: remote islands are a warning, nothing else is relaxed ---
+
+
+@pytest.mark.parametrize(
+    ("name", "x", "y"),
+    [
+        ("Baengnyeong", -2_165.0, 596_946.0),
+        ("Gageo", 26_448.0, 165_523.0),
+        ("Ulleung", 544_929.0, 551_657.0),
+        ("Dokdo", 632_261.0, 526_780.0),
+    ],
+)
+def test_remote_islands_in_central_belt_are_a_warning(name: str, x: float, y: float) -> None:
+    result = gis.validate_points([gis.Point(name, x, y, 5186)])
+    assert [(f.code, f.severity) for f in result.findings] == [("GIS_OUT_OF_BOUNDS", Severity.WARN)]
+    assert result.passed
+    message = result.findings[0].message
+    assert all(word in message for word in ("중부원점에서 먼 섬", "5185", "5188", "5179"))
+
+
+def test_seoul_in_central_belt_is_clean_and_swapped_seoul_is_fatal() -> None:
+    assert not gis.validate_points([gis.Point("Seoul", 200_000.0, 550_000.0, 5186)]).findings
+    result = gis.validate_points([gis.Point("Seoul", 550_000.0, 200_000.0, 5186)])
+    assert [(f.code, f.severity) for f in result.findings] == [("GIS_AXIS_SWAPPED", Severity.FATAL)]
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "epsg"),
+    [
+        (-50_001.0, 300_000.0, 5186),
+        (-2_165.0, 620_001.0, 5186),
+        (499_999.0, 551_657.0, 5186),
+        (660_001.0, 551_657.0, 5186),
+        (544_929.0, 499_999.0, 5186),
+        (544_929.0, 580_001.0, 5186),
+        (-2_165.0, 596_946.0, 5185),
+        (544_929.0, 551_657.0, 5187),
+        (632_261.0, 526_780.0, 5188),
+    ],
+)
+def test_outside_the_two_areas_or_other_belts_stays_fatal(x: float, y: float, epsg: int) -> None:
+    result = gis.validate_points([gis.Point("P", x, y, epsg)])
+    assert not result.passed
+    assert not any(f.severity is Severity.WARN for f in result.findings)
